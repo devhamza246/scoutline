@@ -21,7 +21,8 @@ from . import __version__, review
 from .config import Settings
 from .db import DB
 from .mailer import make_mailer
-from .pipeline import create_icp
+from .csv_import import CsvError, MAX_CHARS, parse_csv
+from .pipeline import create_icp, store_candidates
 from .sending import drain, send_draft, suppress, verify_token
 from .sources import ICP
 
@@ -34,6 +35,12 @@ class IcpIn(BaseModel):
     titles: list[str] = Field(default_factory=list, max_length=10)
     offer: str = Field(max_length=600, min_length=10)
     wanted: int = Field(default=10, ge=1, le=25)
+
+
+class CsvImportIn(BaseModel):
+    name: str = Field(default="CSV import", max_length=80)
+    offer: str = Field(max_length=600, min_length=10)
+    csv: str = Field(max_length=MAX_CHARS)
 
 
 class ApproveIn(BaseModel):
@@ -80,7 +87,8 @@ def client_ip(request: Request) -> str:
     return request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
 
 
-def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], None] | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], None] | None = None,
+               enqueue_lead: Callable[[int], None] | None = None) -> FastAPI:
     s = settings or Settings()
     db = DB(s.database_url)
     @asynccontextmanager
@@ -98,6 +106,13 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         else:
             from .tasks import run_icp
             run_icp.delay(icp_id)
+
+    def enqueue_one(lead_id: int) -> None:
+        if enqueue_lead:
+            enqueue_lead(lead_id)
+        else:
+            from .tasks import process_lead_task
+            process_lead_task.delay(lead_id)
 
     def require_write(request: Request, x_api_token: str | None = Header(default=None)) -> None:
         if s.demo_mode:
@@ -118,7 +133,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         from .runtime import make_llm
         return {"version": __version__, "demo_mode": s.demo_mode, "sources": "sample (fictional)" if (s.demo_mode or not s.apollo_key) else "apollo",
                 "model": "rule-based demo model (no LLM)" if s.demo_mode else (s.research_model if make_llm(s) else "not configured"),
-                "mailer": mailer.name, "real_sending": s.can_send_for_real, "sending_blockers": [] if s.can_send_for_real else s.sending_blockers(),
+                "mailer": mailer.name, "real_sending": s.can_send_for_real, "csv_import": not s.demo_mode, "max_csv_leads": s.max_csv_leads, "sending_blockers": [] if s.can_send_for_real else s.sending_blockers(),
                 "limits": {"daily_send_cap": s.daily_send_cap, "min_send_interval_s": s.min_send_interval_s,
                            "per_company_cooldown_days": s.per_domain_cooldown_days, "max_leads_per_icp": s.max_leads_per_icp,
                            "max_cost_per_lead_usd": s.max_cost_per_lead_usd}}
@@ -132,6 +147,28 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
                                     titles=titles, offer=body.offer, wanted=body.wanted))
         enqueue(icp_id)
         return {"id": icp_id}
+
+    @app.post("/api/leads/import", dependencies=[Depends(require_write)])
+    def import_leads(body: CsvImportIn) -> dict:
+        """Import leads from CSV text. They pass the same compliance filters as any other source, then are researched and drafted."""
+        if s.demo_mode:
+            raise HTTPException(403, "CSV import is disabled in the public sandbox: it should never hold real people's data")
+        try:
+            parsed = parse_csv(body.csv)
+        except CsvError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        cap = s.max_csv_leads
+        icp_id = create_icp(db, ICP(name=body.name, industry="", offer=body.offer, wanted=min(len(parsed.candidates), cap) or 1))
+        db.run("UPDATE icps SET status = 'running' WHERE id = %s", (icp_id,))
+        ids, rejected = store_candidates(db, s, icp_id, parsed.candidates, cap)
+        db.run("UPDATE icps SET found = %s, status = 'done' WHERE id = %s", (len(ids), icp_id))
+        for lead_id in ids:
+            enqueue_one(lead_id)
+        more = max(0, len(parsed.candidates) - len(ids) - len(rejected))
+        return {"id": icp_id, "imported": len(ids), "recognised_columns": parsed.columns,
+                "rejected": parsed.rejected + [{"row": None, **r} for r in rejected],
+                "not_imported_over_cap": more, "cap": cap,
+                "rows_in_file": parsed.total_rows, "file_truncated": parsed.truncated}
 
     @app.get("/api/icps/{icp_id}")
     def get_icp(icp_id: int) -> dict:

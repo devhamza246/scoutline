@@ -37,6 +37,44 @@ def create_icp(db: DB, icp: ICP) -> int:
     return row["id"]
 
 
+def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit: int) -> tuple[list[int], list[dict]]:
+    """The compliance gate every lead source passes through: business email, suppression list, company cooldown, duplicates.
+    Returns (new lead ids, rejections [{email, reason}]). Every rejection is also logged as an event."""
+    new_ids: list[int] = []
+    rejected: list[dict] = []
+
+    def reject(email: str, reason: str) -> None:
+        rejected.append({"email": email, "reason": reason})
+        db.event("lead_rejected", reason=reason, email=email, icp_id=icp_id)
+
+    for c in candidates:
+        if len(new_ids) >= limit:
+            break
+        problem = business_email_problem(c.email)
+        if problem:
+            reject(c.email, problem)
+            continue
+        sup = is_suppressed(db, c.email)
+        if sup:
+            reject(c.email, f"suppressed: {sup}")
+            continue
+        if recently_contacted(db, c.company_domain, settings.per_domain_cooldown_days):
+            reject(c.email, "company contacted recently")
+            continue
+        row = db.insert(
+            "INSERT INTO leads (icp_id, source, external_id, first_name, last_name, title, email, email_domain, company_name, "
+            "company_domain, company_size, industry) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+            "ON CONFLICT (lower(email)) DO NOTHING RETURNING id",
+            (icp_id, c.source, c.external_id, c.first_name, c.last_name, c.title, c.email.lower(), c.email_domain,
+             c.company_name, c.company_domain.lower(), c.company_size, c.industry))
+        if row is None:
+            reject(c.email, "duplicate (already in the database)")
+            continue
+        new_ids.append(row["id"])
+        db.event("lead_added", lead_id=row["id"], source=c.source, company=c.company_name, icp_id=icp_id)
+    return new_ids, rejected
+
+
 def source_leads(db: DB, settings: Settings, icp_id: int, source: LeadSource) -> list[int]:
     """Find candidates, drop anything non-compliant or duplicate, store up to `wanted` leads. Returns the new lead ids."""
     icp_row = db.one("SELECT * FROM icps WHERE id = %s", (icp_id,))
@@ -44,33 +82,8 @@ def source_leads(db: DB, settings: Settings, icp_id: int, source: LeadSource) ->
               titles=list(icp_row["titles"]), offer=icp_row["offer"], wanted=icp_row["wanted"])
     wanted = min(icp.wanted, settings.max_leads_per_icp)
     db.run("UPDATE icps SET status = 'running' WHERE id = %s", (icp_id,))
-    new_ids: list[int] = []
     try:
-        for c in source.find(icp, wanted * 3):  # over-fetch: duplicates and non-compliant rows are dropped below
-            if len(new_ids) >= wanted:
-                break
-            problem = business_email_problem(c.email)
-            if problem:
-                db.event("lead_rejected", reason=problem, email=c.email, icp_id=icp_id)
-                continue
-            sup = is_suppressed(db, c.email)
-            if sup:
-                db.event("lead_rejected", reason=f"suppressed: {sup}", email=c.email, icp_id=icp_id)
-                continue
-            if recently_contacted(db, c.company_domain, settings.per_domain_cooldown_days):
-                db.event("lead_rejected", reason="company contacted recently", email=c.email, icp_id=icp_id)
-                continue
-            row = db.insert(
-                "INSERT INTO leads (icp_id, source, external_id, first_name, last_name, title, email, email_domain, company_name, "
-                "company_domain, company_size, industry) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
-                "ON CONFLICT (lower(email)) DO NOTHING RETURNING id",
-                (icp_id, c.source, c.external_id, c.first_name, c.last_name, c.title, c.email.lower(), c.email_domain,
-                 c.company_name, c.company_domain.lower(), c.company_size, c.industry))
-            if row is None:
-                db.event("lead_rejected", reason="duplicate (already in the database)", email=c.email, icp_id=icp_id)
-                continue
-            new_ids.append(row["id"])
-            db.event("lead_added", lead_id=row["id"], source=c.source, company=c.company_name, icp_id=icp_id)
+        new_ids, _rejected = store_candidates(db, settings, icp_id, source.find(icp, wanted * 3), wanted)  # over-fetch: some get dropped
         db.run("UPDATE icps SET found = %s, status = 'done' WHERE id = %s", (len(new_ids), icp_id))
     except Exception as exc:
         db.run("UPDATE icps SET status = 'failed', error = %s WHERE id = %s", (str(exc)[:300], icp_id))

@@ -100,6 +100,42 @@ with tab_find:
             st.caption("Drafted leads are waiting in the approval queue.")
 
 # ---------------------------------------------------------------------------------------------------------------------
+with tab_find:
+    st.divider()
+    st.subheader("Or import leads from a CSV")
+    if not status.get("csv_import"):
+        st.info("CSV import is turned off in the public sandbox, because a shared demo should never hold real people's data. "
+                "Run Scoutline yourself (see the README) to import your own leads.")
+    else:
+        st.caption("Any export with an Email column and a Company or Website column works (Apollo, Sales Navigator, a CRM, a spreadsheet). "
+                   f"Up to {status['max_csv_leads']} leads per import. Only import contacts you have a lawful basis to approach. "
+                   "Personal mailboxes, duplicates, suppressed addresses and recently contacted companies are skipped and listed below.")
+        template = ("First Name,Last Name,Title,Email,Company,Website,Employees,Industry\n"
+                    "Jane,Doe,VP Operations,jane.doe@acme-freight.example,Acme Freight,acme-freight.example,120,logistics\n")
+        st.download_button("Download a template", template, file_name="leads-template.csv", mime="text/csv")
+        up = st.file_uploader("CSV file", type=["csv", "txt"], key="csv_file")
+        csv_offer = st.text_area("Your offer for these leads (one or two sentences, starting with 'we help...')", height=70, key="csv_offer",
+                                 value="we help logistics teams cut manual dispatch work with an AI scheduling assistant")
+        if st.button("Import and research these leads", type="primary", disabled=up is None, key="csv_go"):
+            try:
+                text = up.getvalue().decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = up.getvalue().decode("latin-1")
+            res, e = api("POST", "/api/leads/import", json={"name": f"CSV {up.name}"[:80], "offer": csv_offer, "csv": text})
+            if e:
+                st.error(e)
+            else:
+                st.success(f"Imported {res['imported']} lead(s) of {res['rows_in_file']} rows. They are being researched now; "
+                           "drafts will appear in the approval queue.")
+                st.caption("Columns recognised: " + ", ".join(f"{k} = '{v}'" for k, v in res["recognised_columns"].items()))
+                if res["not_imported_over_cap"]:
+                    st.warning(f"{res['not_imported_over_cap']} more valid row(s) were not imported because of the {res['cap']}-lead cap.")
+                if res["rejected"]:
+                    st.markdown(f"**{len(res['rejected'])} row(s) skipped:**")
+                    st.dataframe(pd.DataFrame(res["rejected"]), use_container_width=True, hide_index=True)
+                st.session_state["icp_id"] = res["id"]
+
+# ---------------------------------------------------------------------------------------------------------------------
 with tab_queue:
     drafts, e = api("GET", "/api/drafts", params={"status": "pending"})
     if e:

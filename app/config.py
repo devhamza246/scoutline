@@ -53,6 +53,7 @@ class Settings:
     user_agent: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_USER_AGENT", "ScoutlineBot/0.1 (+https://github.com/devhamza246/scoutline)"))
     fetch_timeout_s: float = field(default_factory=lambda: _f("SCOUTLINE_FETCH_TIMEOUT_S", 8.0))
     max_leads_per_icp: int = field(default_factory=lambda: _i("SCOUTLINE_MAX_LEADS_PER_ICP", 10))
+    max_csv_leads: int = field(default_factory=lambda: _i("SCOUTLINE_MAX_CSV_LEADS", 50))
 
     @property
     def use_sandbox(self) -> bool:

@@ -113,12 +113,25 @@ and for sending `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME
 `SCOUTLINE_API_TOKEN` and `SCOUTLINE_SENDING_ENABLED=1`. Put the UI behind authentication (the API token protects writes, but the
 queue contains lead data). Use `SCOUTLINE_SENDGRID_SANDBOX=1` to validate SendGrid setup without delivering.
 
+### No Apollo? Import your own leads from a CSV
+
+In real mode (not the public sandbox) the first tab has a CSV upload, and the API has `POST /api/leads/import` with `{name, offer, csv}`.
+Any export with an **Email** column and a **Company** or **Website** column works; headers are matched loosely (`Work Email`,
+`Organisation`, `Job Title`, `Number of Employees`, a single `Name` column, comma/semicolon/tab separated, UTF-8 with or without a BOM).
+A template is in [`examples/leads-template.csv`](examples/leads-template.csv).
+
+- Rows go through the **same compliance gate** as every other source: personal mailboxes, duplicates (in the file and in the database),
+  suppressed addresses and recently contacted companies are skipped, and each skipped row comes back with its reason (nothing is dropped silently).
+- The company website defaults to the work-email domain, so a bare list of work emails plus company names is enough.
+- Capped at `SCOUTLINE_MAX_CSV_LEADS` (default 50) leads per import, because every researched lead spends model credits.
+- Disabled in the public sandbox on purpose: a shared demo should never hold real people's data. Only import contacts you have a lawful basis to approach.
+
 ## Tests and evaluation
 
 ```bash
 pip install -e ".[ui,dev]" "git+https://github.com/devhamza246/gauge.git"
 docker run -d -e POSTGRES_PASSWORD=testadmin -p 127.0.0.1:55433:5432 postgres:16-alpine
-pytest                                   # 106 tests: fetch/SSRF, fact verification, checker, pipeline, sending rules, API, eval
+pytest                                   # 125 tests: fetch/SSRF, fact verification, checker, pipeline, sending rules, CSV import, API, eval
 gauge ci -c eval/gauge.yml               # agent-path regression gate against eval/gauge-baseline.json
 python -m eval.blind_review export --n 30   # then fill in the verdicts and run `score`
 ```
