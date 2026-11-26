@@ -95,7 +95,7 @@ services:
     command: ["streamlit", "run", "/app/ui/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true",
               "--client.toolbarMode=minimal", "--browser.gatherUsageStats=false", "--server.fileWatcherType=none"]
     environment:
-      SCOUTLINE_API_URL: http://api:8000
+      SCOUTLINE_API_URL: http://scoutline-api:8000  # unique name: plain "api" also exists on the shared ingress network
       SCOUTLINE_API_TOKEN: ${SCOUTLINE_API_TOKEN:-}
     depends_on:
       api:
