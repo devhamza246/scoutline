@@ -82,7 +82,7 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'celery' >/dev/null"]
+      test: ["CMD", "python", "-c", "import os, sys; sys.exit(0 if any(b'celery' in open(f'/proc/{p}/cmdline', 'rb').read() for p in os.listdir('/proc') if p.isdigit() and int(p) != os.getpid()) else 1)"]
       interval: 15s
       timeout: 5s
       retries: 5
