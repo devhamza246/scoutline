@@ -27,7 +27,10 @@ def api(method: str, path: str, **kw):
     return r.json(), None
 
 
-status, err = api("GET", "/api/status")
+from tour import run_tour, tour_button
+
+with st.spinner("Loading Scoutline…"):
+    status, err = api("GET", "/api/status")
 if err:
     st.error(err)
     st.stop()
@@ -35,7 +38,7 @@ if err:
 st.title("Scoutline")
 st.caption("An agent researches each lead and drafts the email. You approve in one click. Nothing sends without you.")
 
-with st.expander("New here? What this is, what it solves, how to use it", expanded=True):
+with st.expander("What is this? (short version)", expanded=False):
     g1, g2, g3 = st.columns(3)
     g1.markdown("#### What it is")
     g1.write("A sales-prospecting assistant. You describe who you want to reach; an agent finds matching companies, reads their websites, "
@@ -52,6 +55,7 @@ with st.expander("New here? What this is, what it solves, how to use it", expand
                    "The real-model version needs an Anthropic key and is run from your own server (see the README).")
 
 with st.sidebar:
+    tour_button()
     if status["demo_mode"]:
         st.warning("**Sandbox.** Fictional sample companies, a rule-based stand-in for the model, and a dry-run mailer: "
                    "nothing is fetched from the internet and no email is ever delivered.")
@@ -86,7 +90,8 @@ with tab_find:
     if go:
         body = {"name": f"{industry} {titles}"[:70], "industry": industry, "min_size": int(min_size), "max_size": int(max_size),
                 "titles": [t.strip() for t in titles.split(",") if t.strip()], "offer": offer, "wanted": wanted}
-        res, e = api("POST", "/api/icps", json=body)
+        with st.spinner("Starting the search…"):
+            res, e = api("POST", "/api/icps", json=body)
         if e:
             st.error(e)
         else:
@@ -94,18 +99,19 @@ with tab_find:
     icp_id = st.session_state.get("icp_id")
     if icp_id:
         box = st.empty()
-        for _ in range(40):
-            icp, e = api("GET", f"/api/icps/{icp_id}")
-            if e:
-                box.error(e)
-                break
-            counts = icp["lead_counts"]
-            working = counts.get("new", 0) + counts.get("researching", 0)
-            box.info(f"Search {icp['status']}: {icp['found']} leads found · "
-                     + ", ".join(f"{n} {k}" for k, n in counts.items()))
-            if icp["status"] in ("done", "failed") and working == 0:
-                break
-            time.sleep(1.5)
+        with st.spinner("Researching leads: reading each company's page and drafting an email. This takes a few seconds per lead…"):
+            for _ in range(40):
+                icp, e = api("GET", f"/api/icps/{icp_id}")
+                if e:
+                    box.error(e)
+                    break
+                counts = icp["lead_counts"]
+                working = counts.get("new", 0) + counts.get("researching", 0)
+                box.info(f"Search {icp['status']}: {icp['found']} leads found · "
+                         + ", ".join(f"{n} {k}" for k, n in counts.items()))
+                if icp["status"] in ("done", "failed") and working == 0:
+                    break
+                time.sleep(1.5)
         if icp and icp.get("error"):
             st.error(icp["error"])
         leads, _ = api("GET", "/api/leads", params={"icp_id": icp_id})
@@ -137,7 +143,8 @@ with tab_find:
                 text = up.getvalue().decode("utf-8-sig")
             except UnicodeDecodeError:
                 text = up.getvalue().decode("latin-1")
-            res, e = api("POST", "/api/leads/import", json={"name": f"CSV {up.name}"[:80], "offer": csv_offer, "csv": text})
+            with st.spinner("Importing and checking every row…"):
+                res, e = api("POST", "/api/leads/import", json={"name": f"CSV {up.name}"[:80], "offer": csv_offer, "csv": text})
             if e:
                 st.error(e)
             else:
@@ -186,7 +193,8 @@ with tab_queue:
                     _, e = api("POST", f"/api/drafts/{d['id']}/edit", json={"subject": subject, "body": body})
                     if e:
                         st.error(e)
-                res, e = api("POST", f"/api/drafts/{d['id']}/approve", json={"override": override})
+                with st.spinner("Running the pre-send checks and recording the approval…"):
+                    res, e = api("POST", f"/api/drafts/{d['id']}/approve", json={"override": override})
                 if e:
                     st.error(e)
                 else:
@@ -228,3 +236,21 @@ with tab_results:
         st.write("**Leads:**", s["leads"], "  **Drafts:**", s["drafts"], "  **Checker:**", s["checker"])
         if status["demo_mode"]:
             st.caption("In the sandbox these numbers measure the pipeline, not writing quality: drafts are templates from a rule-based model.")
+
+run_tour("scoutline", [
+    {"title": "Welcome to Scoutline", "body": "Scoutline researches sales leads and drafts a personal email for each one. You approve every email; "
+     "nothing is sent without you. This short tour shows where to click. Use Next, or press Esc to skip."},
+    {"sel": '[data-baseweb="tab-list"]', "title": "Four steps, left to right",
+     "body": "Find leads, approve the drafts, check the activity log, then see the measured results."},
+    {"sel": 'form button', "text": "Find and research leads", "title": "1. Find leads",
+     "body": "Describe who you want to reach and what you offer, then click this. The agent finds companies, reads their pages and drafts emails. "
+             "The sample values work as they are."},
+    {"sel": '[data-baseweb="tab"]', "text": "Approval queue", "title": "2. Approve in one click",
+     "body": "Each draft appears here with its sources: every claim links to the page it came from. Edit, approve or reject."},
+    {"sel": '[data-baseweb="tab"]', "text": "Activity log", "title": "3. Everything is logged",
+     "body": "Every search, draft, approval and send is recorded here, like a lightweight CRM."},
+    {"sel": '[data-testid="stSidebar"]', "title": "Rules enforced on every send",
+     "body": "Approval, business emails only, opt-out link, suppression list and daily caps are checked by code, not by the model."},
+    {"sel": '[data-testid="stSidebar"] button', "text": "Take the tour", "title": "That's it",
+     "body": "Replay this tour any time from here."},
+])
