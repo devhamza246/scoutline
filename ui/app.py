@@ -35,6 +35,22 @@ if err:
 st.title("Scoutline")
 st.caption("An agent researches each lead and drafts the email. You approve in one click. Nothing sends without you.")
 
+with st.expander("New here? What this is, what it solves, how to use it", expanded=True):
+    g1, g2, g3 = st.columns(3)
+    g1.markdown("#### What it is")
+    g1.write("A sales-prospecting assistant. You describe who you want to reach; an agent finds matching companies, reads their websites, "
+             "and writes a short personalised email for each one, citing a fact it actually found on the page.")
+    g2.markdown("#### Problem it solves")
+    g2.write("Researching leads and writing each email by hand takes 10-15 minutes per lead, and bulk tools send generic spam. Scoutline "
+             "does the research in seconds, refuses to quote anything it cannot verify, and never sends without your approval.")
+    g3.markdown("#### How to use it")
+    g3.write("1. **Find leads**: keep the sample values and click *Find and research leads* (or import a CSV).  \n"
+             "2. **Approval queue**: read each draft, edit it, approve or reject.  \n"
+             "3. **Activity log / Results**: see every action and how the drafts scored.")
+    if status["demo_mode"]:
+        st.caption("This public demo is a sandbox: sample companies and a rule-based writer, so it is free and sends nothing. "
+                   "The real-model version needs an Anthropic key and is run from your own server (see the README).")
+
 with st.sidebar:
     if status["demo_mode"]:
         st.warning("**Sandbox.** Fictional sample companies, a rule-based stand-in for the model, and a dry-run mailer: "
