@@ -240,14 +240,14 @@ with tab_results:
 run_tour("scoutline", [
     {"title": "Welcome to Scoutline", "body": "Scoutline researches sales leads and drafts a personal email for each one. You approve every email; "
      "nothing is sent without you. This short tour shows where to click. Use Next, or press Esc to skip."},
-    {"sel": '[data-baseweb="tab-list"]', "title": "Four steps, left to right",
+    {"sel": '[role="tablist"]', "title": "Four steps, left to right",
      "body": "Find leads, approve the drafts, check the activity log, then see the measured results."},
-    {"sel": 'form button', "text": "Find and research leads", "title": "1. Find leads",
+    {"sel": 'button', "text": "Find and research leads", "title": "1. Find leads",
      "body": "Describe who you want to reach and what you offer, then click this. The agent finds companies, reads their pages and drafts emails. "
              "The sample values work as they are."},
-    {"sel": '[data-baseweb="tab"]', "text": "Approval queue", "title": "2. Approve in one click",
+    {"sel": '[role="tab"]', "text": "Approval queue", "title": "2. Approve in one click",
      "body": "Each draft appears here with its sources: every claim links to the page it came from. Edit, approve or reject."},
-    {"sel": '[data-baseweb="tab"]', "text": "Activity log", "title": "3. Everything is logged",
+    {"sel": '[role="tab"]', "text": "Activity log", "title": "3. Everything is logged",
      "body": "Every search, draft, approval and send is recorded here, like a lightweight CRM."},
     {"sel": '[data-testid="stSidebar"]', "title": "Rules enforced on every send",
      "body": "Approval, business emails only, opt-out link, suppression list and daily caps are checked by code, not by the model."},
