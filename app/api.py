@@ -1,0 +1,273 @@
+"""HTTP API: ICP intake, the approval queue, the CRM activity log, opt-out, and measured statistics.
+
+Writes require the API token, except in demo mode, where the sandbox (sample leads, rule-based model, dry-run mailer) makes
+them harmless and they are rate limited per IP.
+"""
+from __future__ import annotations
+
+import collections
+import hmac
+import html
+import threading
+import time
+from contextlib import asynccontextmanager
+from typing import Callable
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from . import __version__, review
+from .config import Settings
+from .db import DB
+from .mailer import make_mailer
+from .pipeline import create_icp
+from .sending import drain, send_draft, suppress, verify_token
+from .sources import ICP
+
+
+class IcpIn(BaseModel):
+    name: str = Field(default="My ICP", max_length=80)
+    industry: str = Field(default="", max_length=60)
+    min_size: int | None = Field(default=None, ge=1, le=1_000_000)
+    max_size: int | None = Field(default=None, ge=1, le=1_000_000)
+    titles: list[str] = Field(default_factory=list, max_length=10)
+    offer: str = Field(max_length=600, min_length=10)
+    wanted: int = Field(default=10, ge=1, le=25)
+
+
+class ApproveIn(BaseModel):
+    override: bool = False
+
+
+class RejectIn(BaseModel):
+    reason: str = Field(default="", max_length=300)
+
+
+class EditIn(BaseModel):
+    subject: str = Field(max_length=200)
+    body: str = Field(max_length=4000)
+
+
+class SuppressIn(BaseModel):
+    email: str | None = Field(default=None, max_length=200)
+    domain: str | None = Field(default=None, max_length=200)
+    reason: str = Field(default="manual", max_length=120)
+
+
+class RateLimiter:
+    def __init__(self) -> None:
+        self._hits: dict[str, collections.deque] = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, limit: int, window_s: int = 60) -> bool:
+        if limit <= 0:
+            return True
+        now = time.monotonic()
+        with self._lock:
+            q = self._hits.setdefault(key, collections.deque())
+            while q and now - q[0] > window_s:
+                q.popleft()
+            if len(q) >= limit:
+                return False
+            q.append(now)
+            if len(self._hits) > 5000:
+                self._hits = {k: v for k, v in self._hits.items() if v and now - v[-1] <= window_s}
+            return True
+
+
+def client_ip(request: Request) -> str:
+    return request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
+
+
+def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], None] | None = None) -> FastAPI:
+    s = settings or Settings()
+    db = DB(s.database_url)
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        db.init()
+        yield
+
+    app = FastAPI(title="Scoutline", version=__version__, lifespan=lifespan)
+    limiter = RateLimiter()
+    app.state.settings, app.state.db = s, db
+
+    def enqueue(icp_id: int) -> None:
+        if enqueue_icp:
+            enqueue_icp(icp_id)
+        else:
+            from .tasks import run_icp
+            run_icp.delay(icp_id)
+
+    def require_write(request: Request, x_api_token: str | None = Header(default=None)) -> None:
+        if s.demo_mode:
+            if not limiter.allow("w:" + client_ip(request), 60):
+                raise HTTPException(429, "rate limit")
+            return
+        if not s.api_token or not x_api_token or not hmac.compare_digest(x_api_token, s.api_token):
+            raise HTTPException(401, "a valid X-API-Token header is required")
+
+    @app.get("/healthz")
+    def healthz() -> dict:
+        db.one("SELECT 1")
+        return {"status": "ok"}
+
+    @app.get("/api/status")
+    def status() -> dict:
+        mailer = make_mailer(s)
+        from .runtime import make_llm
+        return {"version": __version__, "demo_mode": s.demo_mode, "sources": "sample (fictional)" if (s.demo_mode or not s.apollo_key) else "apollo",
+                "model": "rule-based demo model (no LLM)" if s.demo_mode else (s.research_model if make_llm(s) else "not configured"),
+                "mailer": mailer.name, "real_sending": s.can_send_for_real, "sending_blockers": [] if s.can_send_for_real else s.sending_blockers(),
+                "limits": {"daily_send_cap": s.daily_send_cap, "min_send_interval_s": s.min_send_interval_s,
+                           "per_company_cooldown_days": s.per_domain_cooldown_days, "max_leads_per_icp": s.max_leads_per_icp,
+                           "max_cost_per_lead_usd": s.max_cost_per_lead_usd}}
+
+    @app.post("/api/icps", dependencies=[Depends(require_write)])
+    def new_icp(body: IcpIn, request: Request) -> dict:
+        if s.demo_mode and not limiter.allow("icp:" + client_ip(request), 6, 3600):
+            raise HTTPException(429, "the demo allows 6 searches per hour per visitor")
+        titles = [t.strip() for t in body.titles if t.strip()]
+        icp_id = create_icp(db, ICP(name=body.name, industry=body.industry, min_size=body.min_size, max_size=body.max_size,
+                                    titles=titles, offer=body.offer, wanted=body.wanted))
+        enqueue(icp_id)
+        return {"id": icp_id}
+
+    @app.get("/api/icps/{icp_id}")
+    def get_icp(icp_id: int) -> dict:
+        icp = db.one("SELECT * FROM icps WHERE id = %s", (icp_id,))
+        if icp is None:
+            raise HTTPException(404, "ICP not found")
+        counts = {r["status"]: r["n"] for r in db.all("SELECT status, COUNT(*) AS n FROM leads WHERE icp_id = %s GROUP BY status", (icp_id,))}
+        return {**icp, "lead_counts": counts}
+
+    @app.get("/api/leads")
+    def leads(icp_id: int | None = None, limit: int = 100) -> list[dict]:
+        sql = ("SELECT l.id, l.icp_id, l.first_name, l.last_name, l.title, l.email, l.company_name, l.company_domain, l.company_size, l.industry, "
+               "l.status, l.error, l.total_ms, l.cost_usd, l.source FROM leads l ")
+        params: list = []
+        if icp_id is not None:
+            sql += "WHERE l.icp_id = %s "
+            params.append(icp_id)
+        sql += "ORDER BY l.id DESC LIMIT %s"
+        params.append(min(max(limit, 1), 500))
+        return db.all(sql, params)
+
+    @app.get("/api/drafts")
+    def drafts(status: str | None = "pending", icp_id: int | None = None, limit: int = 100) -> list[dict]:
+        sql = ("SELECT d.id, d.lead_id, d.subject, d.body, d.claims, d.checks, d.status, d.edited, d.reject_reason, d.created_at, d.sent_at, d.provider, "
+               "d.error, row_to_json(l.*) AS lead, b.facts, b.tool_calls FROM drafts d JOIN leads l ON l.id = d.lead_id "
+               "LEFT JOIN briefs b ON b.lead_id = d.lead_id WHERE TRUE ")
+        params: list = []
+        if status and status != "all":
+            sql += "AND d.status = %s "
+            params.append(status)
+        if icp_id is not None:
+            sql += "AND l.icp_id = %s "
+            params.append(icp_id)
+        sql += "ORDER BY d.id DESC LIMIT %s"
+        params.append(min(max(limit, 1), 200))
+        rows = db.all(sql, params)
+        for r in rows:  # keep the payload small and never expose internals the UI does not need
+            r["lead"] = {k: r["lead"][k] for k in ("id", "first_name", "last_name", "title", "email", "company_name", "company_domain", "company_size", "industry", "source")}
+        return rows
+
+    @app.post("/api/drafts/{draft_id}/approve", dependencies=[Depends(require_write)])
+    def approve(draft_id: int, body: ApproveIn) -> dict:
+        try:
+            out = review.approve(db, draft_id, body.override)
+        except review.ReviewError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        mailer = make_mailer(s)
+        if mailer.name == "dry-run":
+            status_, detail = send_draft(db, s, draft_id, mailer)
+        else:
+            from .tasks import send_now
+            send_now.delay(draft_id)
+            status_, detail = "queued", "queued for sending within the rate limits"
+        return {**out, "send_status": status_, "send_detail": detail, "mailer": mailer.name}
+
+    @app.post("/api/drafts/{draft_id}/reject", dependencies=[Depends(require_write)])
+    def reject(draft_id: int, body: RejectIn) -> dict:
+        try:
+            return review.reject(db, draft_id, body.reason)
+        except review.ReviewError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/drafts/{draft_id}/edit", dependencies=[Depends(require_write)])
+    def edit(draft_id: int, body: EditIn) -> dict:
+        try:
+            return review.edit(db, draft_id, body.subject, body.body)
+        except review.ReviewError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.get("/api/activity")
+    def activity(limit: int = 100, lead_id: int | None = None) -> list[dict]:
+        sql = "SELECT e.id, e.at, e.kind, e.lead_id, e.draft_id, e.detail, l.company_name FROM events e LEFT JOIN leads l ON l.id = e.lead_id "
+        params: list = []
+        if lead_id is not None:
+            sql += "WHERE e.lead_id = %s "
+            params.append(lead_id)
+        sql += "ORDER BY e.id DESC LIMIT %s"
+        params.append(min(max(limit, 1), 500))
+        return db.all(sql, params)
+
+    @app.get("/api/stats")
+    def stats() -> dict:
+        return review.stats(db)
+
+    @app.post("/api/suppressions", dependencies=[Depends(require_write)])
+    def add_suppression(body: SuppressIn) -> dict:
+        if not body.email and not body.domain:
+            raise HTTPException(422, "give an email or a domain")
+        if body.email:
+            suppress(db, body.email, body.reason)
+        if body.domain:
+            row = db.insert("INSERT INTO suppressions (domain, reason) VALUES (lower(%s), %s) ON CONFLICT DO NOTHING RETURNING id", (body.domain, body.reason))
+            if row:
+                db.event("suppressed", domain=body.domain, reason=body.reason)
+        return {"ok": True}
+
+    @app.post("/api/drain", dependencies=[Depends(require_write)])
+    def drain_now() -> dict:
+        return drain(db, s, make_mailer(s))
+
+    @app.post("/api/demo/reset")
+    def demo_reset(request: Request) -> dict:
+        if not s.demo_mode:
+            raise HTTPException(404, "only available in demo mode")
+        if not limiter.allow("reset:" + client_ip(request), 3, 3600):
+            raise HTTPException(429, "rate limit")
+        db.run("TRUNCATE events, drafts, briefs, leads, icps, suppressions RESTART IDENTITY CASCADE")
+        return {"ok": True}
+
+    # --- opt-out (public) ------------------------------------------------------------------------------------------
+    def _page(msg: str, form_token: str | None = None) -> HTMLResponse:
+        form = (f"<form method='post'><button type='submit' style='font-size:1rem;padding:.6rem 1.2rem'>Confirm opt-out</button></form>"
+                if form_token else "")
+        return HTMLResponse(f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+                            f"<title>Opt out</title><body style='font-family:system-ui;max-width:32rem;margin:4rem auto;padding:0 1rem'>"
+                            f"<h1>Email preferences</h1><p>{html.escape(msg)}</p>{form}</body>")
+
+    @app.get("/u/{token}", response_class=HTMLResponse)
+    def optout_page(token: str) -> HTMLResponse:
+        email = verify_token(s, token)
+        if not email:
+            return _page("This opt-out link is not valid.")
+        return _page(f"Stop all email from us to {email}?", form_token=token)
+
+    @app.post("/u/{token}", response_class=HTMLResponse)
+    def optout_confirm(token: str) -> HTMLResponse:  # also the target of List-Unsubscribe-Post one-click
+        email = verify_token(s, token)
+        if not email:
+            raise HTTPException(400, "invalid opt-out link")
+        suppress(db, email, "opted out")
+        db.run("UPDATE drafts SET status = 'suppressed', error = 'opted out' WHERE status IN ('pending', 'approved') "
+               "AND lead_id IN (SELECT id FROM leads WHERE lower(email) = lower(%s))", (email,))
+        return _page(f"Done. {email} will not receive any more email from us.")
+
+    return app
+
+
+def get_app() -> FastAPI:
+    return create_app()

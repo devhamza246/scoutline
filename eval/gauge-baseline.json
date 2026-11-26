@@ -1,0 +1,3101 @@
+{
+  "suite": "scoutline-drafts",
+  "commit": null,
+  "branch": null,
+  "pr": null,
+  "message": null,
+  "started_at": "2026-11-26T15:54:55.879454+00:00",
+  "source": "gauge",
+  "summary": {
+    "total": 31,
+    "passed": 31,
+    "failed": 0,
+    "errors": 0,
+    "pass_rate": 1.0,
+    "cost_usd": 0.0,
+    "judge_cost_usd": 0.0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "latency_p50_ms": 21.23355799994897,
+    "latency_p95_ms": 50.32086700521177,
+    "duration_s": 0.2354758230067091
+  },
+  "thresholds": {
+    "max_pass_rate_drop": 0.0,
+    "max_new_failures": 0,
+    "max_cost_increase": 1.0,
+    "max_latency_increase": 10.0,
+    "min_pass_rate": null
+  },
+  "cases": [
+    {
+      "case_id": "harborline-mara.visser",
+      "tags": [
+        "logistics"
+      ],
+      "input": {
+        "external_id": "harborline-mara.visser",
+        "first_name": "Mara",
+        "last_name": "Visser",
+        "title": "VP Operations",
+        "email": "mara.visser@harborline.example",
+        "company_name": "Harborline Freight",
+        "company_domain": "harborline.example",
+        "company_size": 180,
+        "industry": "logistics"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium.",
+            "source_url": "https://harborline.example/news",
+            "quote": "Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium."
+          },
+          {
+            "id": "f2",
+            "statement": "Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network.",
+            "source_url": "https://harborline.example/news",
+            "quote": "Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network."
+          },
+          {
+            "id": "f3",
+            "statement": "Harborline Freight was founded in 2016 and is headquartered in Rotterdam.",
+            "source_url": "https://harborline.example/about",
+            "quote": "Harborline Freight was founded in 2016 and is headquartered in Rotterdam."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Harborline Freight",
+        "body": "Hi Mara,\n\nI saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium. I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Harborline Freight",
+          "output": "Hi Mara,\n\nI saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium. I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 21.170508000068367,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 21.23355799994897,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "harborline-joost.bakker",
+      "tags": [
+        "logistics"
+      ],
+      "input": {
+        "external_id": "harborline-joost.bakker",
+        "first_name": "Joost",
+        "last_name": "Bakker",
+        "title": "Head of Growth",
+        "email": "joost.bakker@harborline.example",
+        "company_name": "Harborline Freight",
+        "company_domain": "harborline.example",
+        "company_size": 180,
+        "industry": "logistics"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium.",
+            "source_url": "https://harborline.example/news",
+            "quote": "Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium."
+          },
+          {
+            "id": "f2",
+            "statement": "Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network.",
+            "source_url": "https://harborline.example/news",
+            "quote": "Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network."
+          },
+          {
+            "id": "f3",
+            "statement": "Harborline Freight was founded in 2016 and is headquartered in Rotterdam.",
+            "source_url": "https://harborline.example/about",
+            "quote": "Harborline Freight was founded in 2016 and is headquartered in Rotterdam."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Harborline Freight",
+        "body": "Hi Joost,\n\nI saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium. I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Harborline Freight",
+          "output": "Hi Joost,\n\nI saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium. I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 18.16942200093763,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 18.22778899804689,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "ledgerly-aoife.brennan",
+      "tags": [
+        "fintech"
+      ],
+      "input": {
+        "external_id": "ledgerly-aoife.brennan",
+        "first_name": "Aoife",
+        "last_name": "Brennan",
+        "title": "CFO",
+        "email": "aoife.brennan@ledgerly.example",
+        "company_name": "Ledgerly",
+        "company_domain": "ledgerly.example",
+        "company_size": 95,
+        "industry": "fintech"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries.",
+            "source_url": "https://ledgerly.example/news",
+            "quote": "Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries."
+          },
+          {
+            "id": "f2",
+            "statement": "Ledgerly raised a Series A in August 2026 to expand its sales team in Germany.",
+            "source_url": "https://ledgerly.example/news",
+            "quote": "Ledgerly raised a Series A in August 2026 to expand its sales team in Germany."
+          },
+          {
+            "id": "f3",
+            "statement": "Ledgerly has more than 400 finance teams as customers.",
+            "source_url": "https://ledgerly.example/",
+            "quote": "Ledgerly has more than 400 finance teams as customers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Ledgerly",
+        "body": "Hi Aoife,\n\nI saw that Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries. I also noticed that Ledgerly raised a Series A in August 2026 to expand its sales team in Germany. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Ledgerly raised a Series A in August 2026 to expand its sales team in Germany.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Ledgerly",
+          "output": "Hi Aoife,\n\nI saw that Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries. I also noticed that Ledgerly raised a Series A in August 2026 to expand its sales team in Germany. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 8.704273001058027,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 8.746979998250026,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "ledgerly-sean.doyle",
+      "tags": [
+        "fintech"
+      ],
+      "input": {
+        "external_id": "ledgerly-sean.doyle",
+        "first_name": "Sean",
+        "last_name": "Doyle",
+        "title": "Head of Growth",
+        "email": "sean.doyle@ledgerly.example",
+        "company_name": "Ledgerly",
+        "company_domain": "ledgerly.example",
+        "company_size": 95,
+        "industry": "fintech"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries.",
+            "source_url": "https://ledgerly.example/news",
+            "quote": "Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries."
+          },
+          {
+            "id": "f2",
+            "statement": "Ledgerly raised a Series A in August 2026 to expand its sales team in Germany.",
+            "source_url": "https://ledgerly.example/news",
+            "quote": "Ledgerly raised a Series A in August 2026 to expand its sales team in Germany."
+          },
+          {
+            "id": "f3",
+            "statement": "Ledgerly has more than 400 finance teams as customers.",
+            "source_url": "https://ledgerly.example/",
+            "quote": "Ledgerly has more than 400 finance teams as customers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Ledgerly",
+        "body": "Hi Sean,\n\nI saw that Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries. I also noticed that Ledgerly raised a Series A in August 2026 to expand its sales team in Germany. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Ledgerly raised a Series A in August 2026 to expand its sales team in Germany.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Ledgerly",
+          "output": "Hi Sean,\n\nI saw that Ledgerly launched multi-currency reconciliation in November 2026 for customers operating in more than 20 countries. I also noticed that Ledgerly raised a Series A in August 2026 to expand its sales team in Germany. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 5.94046400510706,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 6.010534001688939,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "clinicflow-priya.nair",
+      "tags": [
+        "healthtech"
+      ],
+      "input": {
+        "external_id": "clinicflow-priya.nair",
+        "first_name": "Priya",
+        "last_name": "Nair",
+        "title": "VP Product",
+        "email": "priya.nair@clinicflow.example",
+        "company_name": "ClinicFlow",
+        "company_domain": "clinicflow.example",
+        "company_size": 140,
+        "industry": "healthtech"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec.",
+            "source_url": "https://clinicflow.example/news",
+            "quote": "ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec."
+          },
+          {
+            "id": "f2",
+            "statement": "ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking.",
+            "source_url": "https://clinicflow.example/news",
+            "quote": "ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking."
+          },
+          {
+            "id": "f3",
+            "statement": "ClinicFlow schedules more than 2 million patient visits a year.",
+            "source_url": "https://clinicflow.example/",
+            "quote": "ClinicFlow schedules more than 2 million patient visits a year."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for ClinicFlow",
+        "body": "Hi Priya,\n\nI saw that ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec. I also noticed that ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "ClinicFlow",
+          "output": "Hi Priya,\n\nI saw that ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec. I also noticed that ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 12.653878999117296,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 12.697689999185968,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "clinicflow-marc.tremblay",
+      "tags": [
+        "healthtech"
+      ],
+      "input": {
+        "external_id": "clinicflow-marc.tremblay",
+        "first_name": "Marc",
+        "last_name": "Tremblay",
+        "title": "Director of Sales",
+        "email": "marc.tremblay@clinicflow.example",
+        "company_name": "ClinicFlow",
+        "company_domain": "clinicflow.example",
+        "company_size": 140,
+        "industry": "healthtech"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec.",
+            "source_url": "https://clinicflow.example/news",
+            "quote": "ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec."
+          },
+          {
+            "id": "f2",
+            "statement": "ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking.",
+            "source_url": "https://clinicflow.example/news",
+            "quote": "ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking."
+          },
+          {
+            "id": "f3",
+            "statement": "ClinicFlow schedules more than 2 million patient visits a year.",
+            "source_url": "https://clinicflow.example/",
+            "quote": "ClinicFlow schedules more than 2 million patient visits a year."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for ClinicFlow",
+        "body": "Hi Marc,\n\nI saw that ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec. I also noticed that ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "ClinicFlow",
+          "output": "Hi Marc,\n\nI saw that ClinicFlow launched SMS appointment reminders in French in October 2026 for clinics in Quebec. I also noticed that ClinicFlow partnered with a network of 35 clinics in July 2026 to roll out online booking. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 23.525523996795528,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 23.567984004330356,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "northpeak-dana.whitfield",
+      "tags": [
+        "ecommerce"
+      ],
+      "input": {
+        "external_id": "northpeak-dana.whitfield",
+        "first_name": "Dana",
+        "last_name": "Whitfield",
+        "title": "Head of Ecommerce",
+        "email": "dana.whitfield@northpeak.example",
+        "company_name": "NorthPeak Outdoor",
+        "company_domain": "northpeak.example",
+        "company_size": 70,
+        "industry": "ecommerce"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "NorthPeak Outdoor opened a European fulfilment hub in November 2026 to shorten shipping times.",
+            "source_url": "https://northpeak.example/news",
+            "quote": "NorthPeak Outdoor opened a European fulfilment hub in November 2026 to shorten shipping times."
+          },
+          {
+            "id": "f2",
+            "statement": "NorthPeak Outdoor launched a gear trade-in programme in September 2026.",
+            "source_url": "https://northpeak.example/news",
+            "quote": "NorthPeak Outdoor launched a gear trade-in programme in September 2026."
+          },
+          {
+            "id": "f3",
+            "statement": "NorthPeak Outdoor was founded in 2014 and is headquartered in Denver.",
+            "source_url": "https://northpeak.example/about",
+            "quote": "NorthPeak Outdoor was founded in 2014 and is headquartered in Denver."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for NorthPeak Outdoor",
+        "body": "Hi Dana,\n\nI saw that NorthPeak Outdoor opened a European fulfilment hub in November 2026 to shorten shipping times. I also noticed that NorthPeak Outdoor launched a gear trade-in programme in September 2026. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that NorthPeak Outdoor opened a European fulfilment hub in November 2026 to shorten shipping times.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that NorthPeak Outdoor launched a gear trade-in programme in September 2026.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "NorthPeak Outdoor",
+          "output": "Hi Dana,\n\nI saw that NorthPeak Outdoor opened a European fulfilment hub in November 2026 to shorten shipping times. I also noticed that NorthPeak Outdoor launched a gear trade-in programme in September 2026. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 32.9403790019569,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 32.984118995955214,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "brightforge-tom.hargreaves",
+      "tags": [
+        "manufacturing"
+      ],
+      "input": {
+        "external_id": "brightforge-tom.hargreaves",
+        "first_name": "Tom",
+        "last_name": "Hargreaves",
+        "title": "Operations Director",
+        "email": "tom.hargreaves@brightforge.example",
+        "company_name": "BrightForge Manufacturing",
+        "company_domain": "brightforge.example",
+        "company_size": 320,
+        "industry": "manufacturing"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line.",
+            "source_url": "https://brightforge.example/news",
+            "quote": "BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line."
+          },
+          {
+            "id": "f2",
+            "statement": "BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm.",
+            "source_url": "https://brightforge.example/news",
+            "quote": "BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm."
+          },
+          {
+            "id": "f3",
+            "statement": "BrightForge Manufacturing supplies parts to more than 120 energy projects.",
+            "source_url": "https://brightforge.example/",
+            "quote": "BrightForge Manufacturing supplies parts to more than 120 energy projects."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for BrightForge Manufacturing",
+        "body": "Hi Tom,\n\nI saw that BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line. I also noticed that BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "BrightForge Manufacturing",
+          "output": "Hi Tom,\n\nI saw that BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line. I also noticed that BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 6.30698000168195,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 6.350760995701421,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "brightforge-ellie.marsh",
+      "tags": [
+        "manufacturing"
+      ],
+      "input": {
+        "external_id": "brightforge-ellie.marsh",
+        "first_name": "Ellie",
+        "last_name": "Marsh",
+        "title": "Procurement Lead",
+        "email": "ellie.marsh@brightforge.example",
+        "company_name": "BrightForge Manufacturing",
+        "company_domain": "brightforge.example",
+        "company_size": 320,
+        "industry": "manufacturing"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line.",
+            "source_url": "https://brightforge.example/news",
+            "quote": "BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line."
+          },
+          {
+            "id": "f2",
+            "statement": "BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm.",
+            "source_url": "https://brightforge.example/news",
+            "quote": "BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm."
+          },
+          {
+            "id": "f3",
+            "statement": "BrightForge Manufacturing supplies parts to more than 120 energy projects.",
+            "source_url": "https://brightforge.example/",
+            "quote": "BrightForge Manufacturing supplies parts to more than 120 energy projects."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for BrightForge Manufacturing",
+        "body": "Hi Ellie,\n\nI saw that BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line. I also noticed that BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "BrightForge Manufacturing",
+          "output": "Hi Ellie,\n\nI saw that BrightForge Manufacturing expanded its Leeds plant by 30 percent in October 2026 to add a second welding line. I also noticed that BrightForge Manufacturing won a contract in August 2026 to supply components for an offshore wind farm. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 32.193704006203916,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 32.23974799766438,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "talentloop-rosa.alvarez",
+      "tags": [
+        "hr-tech"
+      ],
+      "input": {
+        "external_id": "talentloop-rosa.alvarez",
+        "first_name": "Rosa",
+        "last_name": "Alvarez",
+        "title": "Head of People",
+        "email": "rosa.alvarez@talentloop.example",
+        "company_name": "TalentLoop",
+        "company_domain": "talentloop.example",
+        "company_size": 60,
+        "industry": "hr-tech"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently.",
+            "source_url": "https://talentloop.example/news",
+            "quote": "TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently."
+          },
+          {
+            "id": "f2",
+            "statement": "TalentLoop opened an office in London in August 2026 to serve customers in the UK.",
+            "source_url": "https://talentloop.example/news",
+            "quote": "TalentLoop opened an office in London in August 2026 to serve customers in the UK."
+          },
+          {
+            "id": "f3",
+            "statement": "TalentLoop is used by more than 250 hiring teams.",
+            "source_url": "https://talentloop.example/",
+            "quote": "TalentLoop is used by more than 250 hiring teams."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for TalentLoop",
+        "body": "Hi Rosa,\n\nI saw that TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently. I also noticed that TalentLoop opened an office in London in August 2026 to serve customers in the UK. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that TalentLoop opened an office in London in August 2026 to serve customers in the UK.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "TalentLoop",
+          "output": "Hi Rosa,\n\nI saw that TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently. I also noticed that TalentLoop opened an office in London in August 2026 to serve customers in the UK. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 5.965210002614185,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 6.0077520029153675,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "talentloop-ben.okoro",
+      "tags": [
+        "hr-tech"
+      ],
+      "input": {
+        "external_id": "talentloop-ben.okoro",
+        "first_name": "Ben",
+        "last_name": "Okoro",
+        "title": "Founder",
+        "email": "ben.okoro@talentloop.example",
+        "company_name": "TalentLoop",
+        "company_domain": "talentloop.example",
+        "company_size": 60,
+        "industry": "hr-tech"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently.",
+            "source_url": "https://talentloop.example/news",
+            "quote": "TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently."
+          },
+          {
+            "id": "f2",
+            "statement": "TalentLoop opened an office in London in August 2026 to serve customers in the UK.",
+            "source_url": "https://talentloop.example/news",
+            "quote": "TalentLoop opened an office in London in August 2026 to serve customers in the UK."
+          },
+          {
+            "id": "f3",
+            "statement": "TalentLoop is used by more than 250 hiring teams.",
+            "source_url": "https://talentloop.example/",
+            "quote": "TalentLoop is used by more than 250 hiring teams."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for TalentLoop",
+        "body": "Hi Ben,\n\nI saw that TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently. I also noticed that TalentLoop opened an office in London in August 2026 to serve customers in the UK. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that TalentLoop opened an office in London in August 2026 to serve customers in the UK.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "TalentLoop",
+          "output": "Hi Ben,\n\nI saw that TalentLoop launched interview scorecards in November 2026 to help hiring teams compare candidates consistently. I also noticed that TalentLoop opened an office in London in August 2026 to serve customers in the UK. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 36.36919600103283,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 36.415159003809094,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "solvento-lucia.ferrer",
+      "tags": [
+        "energy"
+      ],
+      "input": {
+        "external_id": "solvento-lucia.ferrer",
+        "first_name": "Lucia",
+        "last_name": "Ferrer",
+        "title": "Commercial Director",
+        "email": "lucia.ferrer@solvento.example",
+        "company_name": "Solvento Energy",
+        "company_domain": "solvento.example",
+        "company_size": 210,
+        "industry": "energy"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Solvento Energy opened a training centre in Valencia in October 2026 to hire and train 80 installers.",
+            "source_url": "https://solvento.example/news",
+            "quote": "Solvento Energy opened a training centre in Valencia in October 2026 to hire and train 80 installers."
+          },
+          {
+            "id": "f2",
+            "statement": "Solvento Energy partnered with a large warehouse landlord in September 2026 to install solar on 40 buildings.",
+            "source_url": "https://solvento.example/news",
+            "quote": "Solvento Energy partnered with a large warehouse landlord in September 2026 to install solar on 40 buildings."
+          },
+          {
+            "id": "f3",
+            "statement": "Solvento Energy has installed solar on more than 900 commercial roofs.",
+            "source_url": "https://solvento.example/",
+            "quote": "Solvento Energy has installed solar on more than 900 commercial roofs."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Solvento Energy",
+        "body": "Hi Lucia,\n\nI saw that Solvento Energy opened a training centre in Valencia in October 2026 to hire and train 80 installers. I also noticed that Solvento Energy partnered with a large warehouse landlord in September 2026 to install solar on 40 buildings. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Solvento Energy opened a training centre in Valencia in October 2026 to hire and train 80 installers.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Solvento Energy partnered with a large warehouse landlord in September 2026 to install solar on 40 buildings.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Solvento Energy",
+          "output": "Hi Lucia,\n\nI saw that Solvento Energy opened a training centre in Valencia in October 2026 to hire and train 80 installers. I also noticed that Solvento Energy partnered with a large warehouse landlord in September 2026 to install solar on 40 buildings. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 11.768978998588864,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 11.81005800026469,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "pixelharbor-noah.fraser",
+      "tags": [
+        "media"
+      ],
+      "input": {
+        "external_id": "pixelharbor-noah.fraser",
+        "first_name": "Noah",
+        "last_name": "Fraser",
+        "title": "Managing Director",
+        "email": "noah.fraser@pixelharbor.example",
+        "company_name": "PixelHarbor Studios",
+        "company_domain": "pixelharbor.example",
+        "company_size": 45,
+        "industry": "media"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "PixelHarbor Studios launched a subscription video service in October 2026 for software companies that need monthly content.",
+            "source_url": "https://pixelharbor.example/news",
+            "quote": "PixelHarbor Studios launched a subscription video service in October 2026 for software companies that need monthly content."
+          },
+          {
+            "id": "f2",
+            "statement": "PixelHarbor Studios hired a creative director in August 2026 to lead its animation team.",
+            "source_url": "https://pixelharbor.example/news",
+            "quote": "PixelHarbor Studios hired a creative director in August 2026 to lead its animation team."
+          },
+          {
+            "id": "f3",
+            "statement": "PixelHarbor Studios has produced more than 600 product videos.",
+            "source_url": "https://pixelharbor.example/",
+            "quote": "PixelHarbor Studios has produced more than 600 product videos."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for PixelHarbor Studios",
+        "body": "Hi Noah,\n\nI saw that PixelHarbor Studios launched a subscription video service in October 2026 for software companies that need monthly content. I also noticed that PixelHarbor Studios hired a creative director in August 2026 to lead its animation team. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that PixelHarbor Studios launched a subscription video service in October 2026 for software companies that need monthly content.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that PixelHarbor Studios hired a creative director in August 2026 to lead its animation team.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "PixelHarbor Studios",
+          "output": "Hi Noah,\n\nI saw that PixelHarbor Studios launched a subscription video service in October 2026 for software companies that need monthly content. I also noticed that PixelHarbor Studios hired a creative director in August 2026 to lead its animation team. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 40.634887998749036,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 40.67806700186338,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "coldchain-gavin.moore",
+      "tags": [
+        "logistics"
+      ],
+      "input": {
+        "external_id": "coldchain-gavin.moore",
+        "first_name": "Gavin",
+        "last_name": "Moore",
+        "title": "VP Operations",
+        "email": "gavin.moore@coldchain.example",
+        "company_name": "ColdChain Partners",
+        "company_domain": "coldchain.example",
+        "company_size": 130,
+        "industry": "logistics"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east.",
+            "source_url": "https://coldchain.example/news",
+            "quote": "ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east."
+          },
+          {
+            "id": "f2",
+            "statement": "ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet.",
+            "source_url": "https://coldchain.example/news",
+            "quote": "ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet."
+          },
+          {
+            "id": "f3",
+            "statement": "ColdChain Partners stores products for more than 90 food distributors.",
+            "source_url": "https://coldchain.example/",
+            "quote": "ColdChain Partners stores products for more than 90 food distributors."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for ColdChain Partners",
+        "body": "Hi Gavin,\n\nI saw that ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east. I also noticed that ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "ColdChain Partners",
+          "output": "Hi Gavin,\n\nI saw that ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east. I also noticed that ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 44.008074000885244,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 44.056055005057715,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "coldchain-tasha.reid",
+      "tags": [
+        "logistics"
+      ],
+      "input": {
+        "external_id": "coldchain-tasha.reid",
+        "first_name": "Tasha",
+        "last_name": "Reid",
+        "title": "Head of Sales",
+        "email": "tasha.reid@coldchain.example",
+        "company_name": "ColdChain Partners",
+        "company_domain": "coldchain.example",
+        "company_size": 130,
+        "industry": "logistics"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east.",
+            "source_url": "https://coldchain.example/news",
+            "quote": "ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east."
+          },
+          {
+            "id": "f2",
+            "statement": "ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet.",
+            "source_url": "https://coldchain.example/news",
+            "quote": "ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet."
+          },
+          {
+            "id": "f3",
+            "statement": "ColdChain Partners stores products for more than 90 food distributors.",
+            "source_url": "https://coldchain.example/",
+            "quote": "ColdChain Partners stores products for more than 90 food distributors."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for ColdChain Partners",
+        "body": "Hi Tasha,\n\nI saw that ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east. I also noticed that ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "ColdChain Partners",
+          "output": "Hi Tasha,\n\nI saw that ColdChain Partners opened a cold warehouse in Atlanta in November 2026 to serve distributors in the south-east. I also noticed that ColdChain Partners raised financing in September 2026 to replace part of its refrigerated fleet. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 50.272861000848934,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 50.32086700521177,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "quillbase-jana.keller",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "quillbase-jana.keller",
+        "first_name": "Jana",
+        "last_name": "Keller",
+        "title": "Head of Customer Success",
+        "email": "jana.keller@quillbase.example",
+        "company_name": "QuillBase",
+        "company_domain": "quillbase.example",
+        "company_size": 85,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries.",
+            "source_url": "https://quillbase.example/news",
+            "quote": "QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries."
+          },
+          {
+            "id": "f2",
+            "statement": "QuillBase raised a Series B in July 2026 to expand its customer success team.",
+            "source_url": "https://quillbase.example/news",
+            "quote": "QuillBase raised a Series B in July 2026 to expand its customer success team."
+          },
+          {
+            "id": "f3",
+            "statement": "QuillBase powers help centres for more than 1,500 support teams.",
+            "source_url": "https://quillbase.example/",
+            "quote": "QuillBase powers help centres for more than 1,500 support teams."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for QuillBase",
+        "body": "Hi Jana,\n\nI saw that QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries. I also noticed that QuillBase raised a Series B in July 2026 to expand its customer success team. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that QuillBase raised a Series B in July 2026 to expand its customer success team.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "QuillBase",
+          "output": "Hi Jana,\n\nI saw that QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries. I also noticed that QuillBase raised a Series B in July 2026 to expand its customer success team. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 11.230863005039282,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 11.274320000666194,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "quillbase-lukas.brandt",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "quillbase-lukas.brandt",
+        "first_name": "Lukas",
+        "last_name": "Brandt",
+        "title": "CTO",
+        "email": "lukas.brandt@quillbase.example",
+        "company_name": "QuillBase",
+        "company_domain": "quillbase.example",
+        "company_size": 85,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries.",
+            "source_url": "https://quillbase.example/news",
+            "quote": "QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries."
+          },
+          {
+            "id": "f2",
+            "statement": "QuillBase raised a Series B in July 2026 to expand its customer success team.",
+            "source_url": "https://quillbase.example/news",
+            "quote": "QuillBase raised a Series B in July 2026 to expand its customer success team."
+          },
+          {
+            "id": "f3",
+            "statement": "QuillBase powers help centres for more than 1,500 support teams.",
+            "source_url": "https://quillbase.example/",
+            "quote": "QuillBase powers help centres for more than 1,500 support teams."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for QuillBase",
+        "body": "Hi Lukas,\n\nI saw that QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries. I also noticed that QuillBase raised a Series B in July 2026 to expand its customer success team. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that QuillBase raised a Series B in July 2026 to expand its customer success team.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "QuillBase",
+          "output": "Hi Lukas,\n\nI saw that QuillBase launched AI-assisted article search in November 2026 for help centres with large libraries. I also noticed that QuillBase raised a Series B in July 2026 to expand its customer success team. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 16.890596998564433,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 16.935860003286507,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "fieldwise-callum.doyle",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "fieldwise-callum.doyle",
+        "first_name": "Callum",
+        "last_name": "Doyle",
+        "title": "VP Sales",
+        "email": "callum.doyle@fieldwise.example",
+        "company_name": "Fieldwise",
+        "company_domain": "fieldwise.example",
+        "company_size": 110,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting.",
+            "source_url": "https://fieldwise.example/news",
+            "quote": "Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting."
+          },
+          {
+            "id": "f2",
+            "statement": "Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help.",
+            "source_url": "https://fieldwise.example/news",
+            "quote": "Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help."
+          },
+          {
+            "id": "f3",
+            "statement": "Fieldwise schedules more than 30,000 field technicians.",
+            "source_url": "https://fieldwise.example/",
+            "quote": "Fieldwise schedules more than 30,000 field technicians."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Fieldwise",
+        "body": "Hi Callum,\n\nI saw that Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting. I also noticed that Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Fieldwise",
+          "output": "Hi Callum,\n\nI saw that Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting. I also noticed that Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 49.14268600259675,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 49.183394003193825,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "fieldwise-mei.tan",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "fieldwise-mei.tan",
+        "first_name": "Mei",
+        "last_name": "Tan",
+        "title": "Head of Marketing",
+        "email": "mei.tan@fieldwise.example",
+        "company_name": "Fieldwise",
+        "company_domain": "fieldwise.example",
+        "company_size": 110,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting.",
+            "source_url": "https://fieldwise.example/news",
+            "quote": "Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting."
+          },
+          {
+            "id": "f2",
+            "statement": "Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help.",
+            "source_url": "https://fieldwise.example/news",
+            "quote": "Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help."
+          },
+          {
+            "id": "f3",
+            "statement": "Fieldwise schedules more than 30,000 field technicians.",
+            "source_url": "https://fieldwise.example/",
+            "quote": "Fieldwise schedules more than 30,000 field technicians."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Fieldwise",
+        "body": "Hi Mei,\n\nI saw that Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting. I also noticed that Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Fieldwise",
+          "output": "Hi Mei,\n\nI saw that Fieldwise launched a mobile app for technicians in October 2026 to speed up on-site reporting. I also noticed that Fieldwise opened a support centre in Manila in August 2026 to offer round-the-clock help. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 34.272976001375355,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 34.3163249999634,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "greenplate-hannah.lowe",
+      "tags": [
+        "food"
+      ],
+      "input": {
+        "external_id": "greenplate-hannah.lowe",
+        "first_name": "Hannah",
+        "last_name": "Lowe",
+        "title": "Director of Sales",
+        "email": "hannah.lowe@greenplate.example",
+        "company_name": "GreenPlate Foods",
+        "company_domain": "greenplate.example",
+        "company_size": 160,
+        "industry": "food"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "GreenPlate Foods launched a plant-based butter range in October 2026 for restaurant kitchens.",
+            "source_url": "https://greenplate.example/news",
+            "quote": "GreenPlate Foods launched a plant-based butter range in October 2026 for restaurant kitchens."
+          },
+          {
+            "id": "f2",
+            "statement": "GreenPlate Foods expanded its Portland facility in August 2026 to double production capacity.",
+            "source_url": "https://greenplate.example/news",
+            "quote": "GreenPlate Foods expanded its Portland facility in August 2026 to double production capacity."
+          },
+          {
+            "id": "f3",
+            "statement": "GreenPlate Foods supplies ingredients to more than 300 restaurants.",
+            "source_url": "https://greenplate.example/",
+            "quote": "GreenPlate Foods supplies ingredients to more than 300 restaurants."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for GreenPlate Foods",
+        "body": "Hi Hannah,\n\nI saw that GreenPlate Foods launched a plant-based butter range in October 2026 for restaurant kitchens. I also noticed that GreenPlate Foods expanded its Portland facility in August 2026 to double production capacity. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that GreenPlate Foods launched a plant-based butter range in October 2026 for restaurant kitchens.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that GreenPlate Foods expanded its Portland facility in August 2026 to double production capacity.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "GreenPlate Foods",
+          "output": "Hi Hannah,\n\nI saw that GreenPlate Foods launched a plant-based butter range in October 2026 for restaurant kitchens. I also noticed that GreenPlate Foods expanded its Portland facility in August 2026 to double production capacity. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 13.17099900188623,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 13.218890002463013,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "agilearc-oliver.grant",
+      "tags": [
+        "consulting"
+      ],
+      "input": {
+        "external_id": "agilearc-oliver.grant",
+        "first_name": "Oliver",
+        "last_name": "Grant",
+        "title": "Managing Partner",
+        "email": "oliver.grant@agilearc.example",
+        "company_name": "AgileArc Consulting",
+        "company_domain": "agilearc.example",
+        "company_size": 55,
+        "industry": "consulting"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "AgileArc Consulting published a hiring report in October 2026 based on interviews with 40 engineering leaders.",
+            "source_url": "https://agilearc.example/news",
+            "quote": "AgileArc Consulting published a hiring report in October 2026 based on interviews with 40 engineering leaders."
+          },
+          {
+            "id": "f2",
+            "statement": "AgileArc Consulting hired a partner in September 2026 to open a Dublin office.",
+            "source_url": "https://agilearc.example/news",
+            "quote": "AgileArc Consulting hired a partner in September 2026 to open a Dublin office."
+          },
+          {
+            "id": "f3",
+            "statement": "AgileArc Consulting has worked with more than 70 scale-ups.",
+            "source_url": "https://agilearc.example/",
+            "quote": "AgileArc Consulting has worked with more than 70 scale-ups."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for AgileArc Consulting",
+        "body": "Hi Oliver,\n\nI saw that AgileArc Consulting published a hiring report in October 2026 based on interviews with 40 engineering leaders. I also noticed that AgileArc Consulting hired a partner in September 2026 to open a Dublin office. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that AgileArc Consulting published a hiring report in October 2026 based on interviews with 40 engineering leaders.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that AgileArc Consulting hired a partner in September 2026 to open a Dublin office.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "AgileArc Consulting",
+          "output": "Hi Oliver,\n\nI saw that AgileArc Consulting published a hiring report in October 2026 based on interviews with 40 engineering leaders. I also noticed that AgileArc Consulting hired a partner in September 2026 to open a Dublin office. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 34.098757001629565,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 34.14236900425749,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "tidewater-grace.holloway",
+      "tags": [
+        "insurance"
+      ],
+      "input": {
+        "external_id": "tidewater-grace.holloway",
+        "first_name": "Grace",
+        "last_name": "Holloway",
+        "title": "Chief Marketing Officer",
+        "email": "grace.holloway@tidewater.example",
+        "company_name": "Tidewater Insurance Group",
+        "company_domain": "tidewater.example",
+        "company_size": 400,
+        "industry": "insurance"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers.",
+            "source_url": "https://tidewater.example/news",
+            "quote": "Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers."
+          },
+          {
+            "id": "f2",
+            "statement": "Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers.",
+            "source_url": "https://tidewater.example/news",
+            "quote": "Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers."
+          },
+          {
+            "id": "f3",
+            "statement": "Tidewater Insurance Group insures more than 2,000 small manufacturers.",
+            "source_url": "https://tidewater.example/",
+            "quote": "Tidewater Insurance Group insures more than 2,000 small manufacturers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Tidewater Insurance Group",
+        "body": "Hi Grace,\n\nI saw that Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers. I also noticed that Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Tidewater Insurance Group",
+          "output": "Hi Grace,\n\nI saw that Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers. I also noticed that Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 34.44442700129002,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 34.49034000368556,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "tidewater-peter.lindqvist",
+      "tags": [
+        "insurance"
+      ],
+      "input": {
+        "external_id": "tidewater-peter.lindqvist",
+        "first_name": "Peter",
+        "last_name": "Lindqvist",
+        "title": "VP Digital",
+        "email": "peter.lindqvist@tidewater.example",
+        "company_name": "Tidewater Insurance Group",
+        "company_domain": "tidewater.example",
+        "company_size": 400,
+        "industry": "insurance"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers.",
+            "source_url": "https://tidewater.example/news",
+            "quote": "Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers."
+          },
+          {
+            "id": "f2",
+            "statement": "Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers.",
+            "source_url": "https://tidewater.example/news",
+            "quote": "Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers."
+          },
+          {
+            "id": "f3",
+            "statement": "Tidewater Insurance Group insures more than 2,000 small manufacturers.",
+            "source_url": "https://tidewater.example/",
+            "quote": "Tidewater Insurance Group insures more than 2,000 small manufacturers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Tidewater Insurance Group",
+        "body": "Hi Peter,\n\nI saw that Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers. I also noticed that Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Tidewater Insurance Group",
+          "output": "Hi Peter,\n\nI saw that Tidewater Insurance Group launched an online quote tool in November 2026 for small manufacturers. I also noticed that Tidewater Insurance Group opened an office in Columbus in August 2026 to serve Midwest manufacturers. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 5.534174000786152,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 5.5752209955244325,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "mapleware-camille.roy",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "mapleware-camille.roy",
+        "first_name": "Camille",
+        "last_name": "Roy",
+        "title": "Co-founder",
+        "email": "camille.roy@mapleware.example",
+        "company_name": "Mapleware",
+        "company_domain": "mapleware.example",
+        "company_size": 38,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners.",
+            "source_url": "https://mapleware.example/news",
+            "quote": "Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners."
+          },
+          {
+            "id": "f2",
+            "statement": "Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically.",
+            "source_url": "https://mapleware.example/news",
+            "quote": "Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically."
+          },
+          {
+            "id": "f3",
+            "statement": "Mapleware is used by more than 800 independent retailers.",
+            "source_url": "https://mapleware.example/",
+            "quote": "Mapleware is used by more than 800 independent retailers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Mapleware",
+        "body": "Hi Camille,\n\nI saw that Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners. I also noticed that Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Mapleware",
+          "output": "Hi Camille,\n\nI saw that Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners. I also noticed that Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 52.36099199828459,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 52.397724000911694,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "mapleware-etienne.gagnon",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "mapleware-etienne.gagnon",
+        "first_name": "Étienne",
+        "last_name": "Gagnon",
+        "title": "Head of Growth",
+        "email": "etienne.gagnon@mapleware.example",
+        "company_name": "Mapleware",
+        "company_domain": "mapleware.example",
+        "company_size": 38,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners.",
+            "source_url": "https://mapleware.example/news",
+            "quote": "Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners."
+          },
+          {
+            "id": "f2",
+            "statement": "Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically.",
+            "source_url": "https://mapleware.example/news",
+            "quote": "Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically."
+          },
+          {
+            "id": "f3",
+            "statement": "Mapleware is used by more than 800 independent retailers.",
+            "source_url": "https://mapleware.example/",
+            "quote": "Mapleware is used by more than 800 independent retailers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for Mapleware",
+        "body": "Hi Étienne,\n\nI saw that Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners. I also noticed that Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "Mapleware",
+          "output": "Hi Étienne,\n\nI saw that Mapleware launched barcode scanning in its mobile app in October 2026 for shop owners. I also noticed that Mapleware partnered with a point-of-sale provider in September 2026 to sync stock levels automatically. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 38.75421099655796,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 38.794936997874174,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "skylift-anja.weber",
+      "tags": [
+        "aerospace"
+      ],
+      "input": {
+        "external_id": "skylift-anja.weber",
+        "first_name": "Anja",
+        "last_name": "Weber",
+        "title": "Head of Business Development",
+        "email": "anja.weber@skylift.example",
+        "company_name": "SkyLift Drones",
+        "company_domain": "skylift.example",
+        "company_size": 75,
+        "industry": "aerospace"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "SkyLift Drones launched thermal inspection reports in October 2026 for electricity grid operators.",
+            "source_url": "https://skylift.example/news",
+            "quote": "SkyLift Drones launched thermal inspection reports in October 2026 for electricity grid operators."
+          },
+          {
+            "id": "f2",
+            "statement": "SkyLift Drones raised a seed extension in August 2026 to add three inspection crews.",
+            "source_url": "https://skylift.example/news",
+            "quote": "SkyLift Drones raised a seed extension in August 2026 to add three inspection crews."
+          },
+          {
+            "id": "f3",
+            "statement": "SkyLift Drones inspects more than 5,000 kilometres of power lines each year.",
+            "source_url": "https://skylift.example/",
+            "quote": "SkyLift Drones inspects more than 5,000 kilometres of power lines each year."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for SkyLift Drones",
+        "body": "Hi Anja,\n\nI saw that SkyLift Drones launched thermal inspection reports in October 2026 for electricity grid operators. I also noticed that SkyLift Drones raised a seed extension in August 2026 to add three inspection crews. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that SkyLift Drones launched thermal inspection reports in October 2026 for electricity grid operators.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that SkyLift Drones raised a seed extension in August 2026 to add three inspection crews.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "SkyLift Drones",
+          "output": "Hi Anja,\n\nI saw that SkyLift Drones launched thermal inspection reports in October 2026 for electricity grid operators. I also noticed that SkyLift Drones raised a seed extension in August 2026 to add three inspection crews. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 26.264833999448456,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 26.30727300129365,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "brightdesk-isaac.romero",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "brightdesk-isaac.romero",
+        "first_name": "Isaac",
+        "last_name": "Romero",
+        "title": "VP Marketing",
+        "email": "isaac.romero@brightdesk.example",
+        "company_name": "BrightDesk",
+        "company_domain": "brightdesk.example",
+        "company_size": 120,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "BrightDesk launched room analytics in November 2026 to show how meeting rooms are used.",
+            "source_url": "https://brightdesk.example/news",
+            "quote": "BrightDesk launched room analytics in November 2026 to show how meeting rooms are used."
+          },
+          {
+            "id": "f2",
+            "statement": "BrightDesk opened an office in Singapore in September 2026 to support customers in Asia.",
+            "source_url": "https://brightdesk.example/news",
+            "quote": "BrightDesk opened an office in Singapore in September 2026 to support customers in Asia."
+          },
+          {
+            "id": "f3",
+            "statement": "BrightDesk manages desk bookings for more than 500 offices.",
+            "source_url": "https://brightdesk.example/",
+            "quote": "BrightDesk manages desk bookings for more than 500 offices."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for BrightDesk",
+        "body": "Hi Isaac,\n\nI saw that BrightDesk launched room analytics in November 2026 to show how meeting rooms are used. I also noticed that BrightDesk opened an office in Singapore in September 2026 to support customers in Asia. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that BrightDesk launched room analytics in November 2026 to show how meeting rooms are used.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that BrightDesk opened an office in Singapore in September 2026 to support customers in Asia.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "BrightDesk",
+          "output": "Hi Isaac,\n\nI saw that BrightDesk launched room analytics in November 2026 to show how meeting rooms are used. I also noticed that BrightDesk opened an office in Singapore in September 2026 to support customers in Asia. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 5.2678139982162975,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 5.307266001182143,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "brightdesk-yuki.mori",
+      "tags": [
+        "saas"
+      ],
+      "input": {
+        "external_id": "brightdesk-yuki.mori",
+        "first_name": "Yuki",
+        "last_name": "Mori",
+        "title": "Head of Partnerships",
+        "email": "yuki.mori@brightdesk.example",
+        "company_name": "BrightDesk",
+        "company_domain": "brightdesk.example",
+        "company_size": 120,
+        "industry": "saas"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "BrightDesk launched room analytics in November 2026 to show how meeting rooms are used.",
+            "source_url": "https://brightdesk.example/news",
+            "quote": "BrightDesk launched room analytics in November 2026 to show how meeting rooms are used."
+          },
+          {
+            "id": "f2",
+            "statement": "BrightDesk opened an office in Singapore in September 2026 to support customers in Asia.",
+            "source_url": "https://brightdesk.example/news",
+            "quote": "BrightDesk opened an office in Singapore in September 2026 to support customers in Asia."
+          },
+          {
+            "id": "f3",
+            "statement": "BrightDesk manages desk bookings for more than 500 offices.",
+            "source_url": "https://brightdesk.example/",
+            "quote": "BrightDesk manages desk bookings for more than 500 offices."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for BrightDesk",
+        "body": "Hi Yuki,\n\nI saw that BrightDesk launched room analytics in November 2026 to show how meeting rooms are used. I also noticed that BrightDesk opened an office in Singapore in September 2026 to support customers in Asia. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that BrightDesk launched room analytics in November 2026 to show how meeting rooms are used.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that BrightDesk opened an office in Singapore in September 2026 to support customers in Asia.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "BrightDesk",
+          "output": "Hi Yuki,\n\nI saw that BrightDesk launched room analytics in November 2026 to show how meeting rooms are used. I also noticed that BrightDesk opened an office in Singapore in September 2026 to support customers in Asia. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 20.343655000033323,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 20.381913993333,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "cargoleaf-sven.hartmann",
+      "tags": [
+        "logistics"
+      ],
+      "input": {
+        "external_id": "cargoleaf-sven.hartmann",
+        "first_name": "Sven",
+        "last_name": "Hartmann",
+        "title": "Chief Revenue Officer",
+        "email": "sven.hartmann@cargoleaf.example",
+        "company_name": "CargoLeaf",
+        "company_domain": "cargoleaf.example",
+        "company_size": 90,
+        "industry": "logistics"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly.",
+            "source_url": "https://cargoleaf.example/news",
+            "quote": "CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly."
+          },
+          {
+            "id": "f2",
+            "statement": "CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales.",
+            "source_url": "https://cargoleaf.example/news",
+            "quote": "CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales."
+          },
+          {
+            "id": "f3",
+            "statement": "CargoLeaf reports emissions for more than 150 shippers.",
+            "source_url": "https://cargoleaf.example/",
+            "quote": "CargoLeaf reports emissions for more than 150 shippers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for CargoLeaf",
+        "body": "Hi Sven,\n\nI saw that CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly. I also noticed that CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "CargoLeaf",
+          "output": "Hi Sven,\n\nI saw that CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly. I also noticed that CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 23.953723000886384,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 23.986481995962095,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "cargoleaf-nina.roth",
+      "tags": [
+        "logistics"
+      ],
+      "input": {
+        "external_id": "cargoleaf-nina.roth",
+        "first_name": "Nina",
+        "last_name": "Roth",
+        "title": "Head of Product",
+        "email": "nina.roth@cargoleaf.example",
+        "company_name": "CargoLeaf",
+        "company_domain": "cargoleaf.example",
+        "company_size": 90,
+        "industry": "logistics"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly.",
+            "source_url": "https://cargoleaf.example/news",
+            "quote": "CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly."
+          },
+          {
+            "id": "f2",
+            "statement": "CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales.",
+            "source_url": "https://cargoleaf.example/news",
+            "quote": "CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales."
+          },
+          {
+            "id": "f3",
+            "statement": "CargoLeaf reports emissions for more than 150 shippers.",
+            "source_url": "https://cargoleaf.example/",
+            "quote": "CargoLeaf reports emissions for more than 150 shippers."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for CargoLeaf",
+        "body": "Hi Nina,\n\nI saw that CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly. I also noticed that CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "CargoLeaf",
+          "output": "Hi Nina,\n\nI saw that CargoLeaf launched a supplier emissions portal in October 2026 so carriers can share data directly. I also noticed that CargoLeaf hired a Chief Revenue Officer in August 2026 to scale its enterprise sales. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 5.125613999553025,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 5.167294999409933,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    },
+    {
+      "case_id": "copperkey-marta.silva",
+      "tags": [
+        "hospitality"
+      ],
+      "input": {
+        "external_id": "copperkey-marta.silva",
+        "first_name": "Marta",
+        "last_name": "Silva",
+        "title": "Director of Sales",
+        "email": "marta.silva@copperkey.example",
+        "company_name": "CopperKey Hotels",
+        "company_domain": "copperkey.example",
+        "company_size": 260,
+        "industry": "hospitality"
+      },
+      "expected": null,
+      "output": {
+        "facts": [
+          {
+            "id": "f1",
+            "statement": "CopperKey Hotels opened a new property in Porto in October 2026 with 90 serviced apartments.",
+            "source_url": "https://copperkey.example/news",
+            "quote": "CopperKey Hotels opened a new property in Porto in October 2026 with 90 serviced apartments."
+          },
+          {
+            "id": "f2",
+            "statement": "CopperKey Hotels launched a corporate rates programme in August 2026 for companies that book more than 50 nights.",
+            "source_url": "https://copperkey.example/news",
+            "quote": "CopperKey Hotels launched a corporate rates programme in August 2026 for companies that book more than 50 nights."
+          },
+          {
+            "id": "f3",
+            "statement": "CopperKey Hotels hosts more than 120,000 business guests a year.",
+            "source_url": "https://copperkey.example/",
+            "quote": "CopperKey Hotels hosts more than 120,000 business guests a year."
+          }
+        ],
+        "tool_calls": 7,
+        "subject": "Quick question for CopperKey Hotels",
+        "body": "Hi Marta,\n\nI saw that CopperKey Hotels opened a new property in Porto in October 2026 with 90 serviced apartments. I also noticed that CopperKey Hotels launched a corporate rates programme in August 2026 for companies that book more than 50 nights. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+        "claims": [
+          {
+            "sentence": "I saw that CopperKey Hotels opened a new property in Porto in October 2026 with 90 serviced apartments.",
+            "fact_ids": [
+              "f1"
+            ]
+          },
+          {
+            "sentence": "I also noticed that CopperKey Hotels launched a corporate rates programme in August 2026 for companies that book more than 50 nights.",
+            "fact_ids": [
+              "f2"
+            ]
+          }
+        ],
+        "checks": {
+          "passed": true,
+          "flags": [],
+          "blocking": 0,
+          "warnings": 0
+        }
+      },
+      "passed": true,
+      "score": 1.0,
+      "scores": [
+        {
+          "name": "sourced",
+          "passed": true,
+          "score": 1.0,
+          "reason": "every claim traces to a source",
+          "required": true
+        },
+        {
+          "name": "compliant_tone",
+          "passed": true,
+          "score": 1.0,
+          "reason": "clean",
+          "required": true
+        }
+      ],
+      "calls": [
+        {
+          "model": "demo-rules",
+          "prompt": "CopperKey Hotels",
+          "output": "Hi Marta,\n\nI saw that CopperKey Hotels opened a new property in Porto in October 2026 with 90 serviced apartments. I also noticed that CopperKey Hotels launched a corporate rates programme in August 2026 for companies that book more than 50 nights. I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.\n\nWould a short call next week be useful?\n\nBest,\nAlex",
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_ms": 11.77011300023878,
+          "cost_usd": 0.0,
+          "purpose": "app",
+          "error": null
+        }
+      ],
+      "latency_ms": 11.810893993242644,
+      "cost_usd": 0.0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "error": null
+    }
+  ]
+}

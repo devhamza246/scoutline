@@ -1,0 +1,117 @@
+# Scoutline: Postgres + Redis + API + Celery worker/beat + Streamlit UI.
+#   cp .env.example .env     (set the passwords and the secret)
+#   docker compose --env-file .env up -d --build
+# Safe by default: SCOUTLINE_DEMO_MODE=1 uses fictional sample leads, a rule-based model and a dry-run mailer.
+name: scoutline
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://scoutline:${SCOUTLINE_DB_PASSWORD:?set SCOUTLINE_DB_PASSWORD in .env}@postgres:5432/scoutline
+  REDIS_URL: redis://redis:6379/0
+  SCOUTLINE_DEMO_MODE: ${SCOUTLINE_DEMO_MODE:-1}
+  SCOUTLINE_PUBLIC_URL: ${SCOUTLINE_PUBLIC_URL:-http://localhost:8814}
+  SCOUTLINE_SECRET: ${SCOUTLINE_SECRET:?set SCOUTLINE_SECRET in .env}
+  SCOUTLINE_API_TOKEN: ${SCOUTLINE_API_TOKEN:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  APOLLO_API_KEY: ${APOLLO_API_KEY:-}
+  SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+  SCOUTLINE_SENDING_ENABLED: ${SCOUTLINE_SENDING_ENABLED:-0}
+  SCOUTLINE_FROM_EMAIL: ${SCOUTLINE_FROM_EMAIL:-}
+  SCOUTLINE_FROM_NAME: ${SCOUTLINE_FROM_NAME:-}
+  SCOUTLINE_POSTAL_ADDRESS: ${SCOUTLINE_POSTAL_ADDRESS:-}
+  SCOUTLINE_DAILY_SEND_CAP: ${SCOUTLINE_DAILY_SEND_CAP:-25}
+  SCOUTLINE_MIN_SEND_INTERVAL_S: ${SCOUTLINE_MIN_SEND_INTERVAL_S:-30}
+
+services:
+  postgres:
+    container_name: scoutline-postgres
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: scoutline
+      POSTGRES_PASSWORD: ${SCOUTLINE_DB_PASSWORD:?set SCOUTLINE_DB_PASSWORD in .env}
+      POSTGRES_DB: scoutline
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scoutline -d scoutline"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks: [default]
+
+  redis:
+    container_name: scoutline-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [default]
+
+  api:
+    container_name: scoutline-api
+    build: .
+    image: scoutline-app:latest
+    restart: unless-stopped
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    ports:
+      - "127.0.0.1:${SCOUTLINE_API_PORT:-8814}:8000"
+    networks: [default, ingress_default]
+
+  worker:
+    container_name: scoutline-worker
+    image: scoutline-app:latest
+    restart: unless-stopped
+    command: ["celery", "-A", "app.tasks.celery_app", "worker", "--beat", "--loglevel=INFO", "--concurrency=2", "--schedule=/tmp/celerybeat-schedule"]
+    environment: *app-env
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'celery' >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [default]
+
+  ui:
+    container_name: scoutline-ui
+    image: scoutline-app:latest
+    restart: unless-stopped
+    command: ["streamlit", "run", "/app/ui/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true",
+              "--client.toolbarMode=minimal", "--browser.gatherUsageStats=false", "--server.fileWatcherType=none"]
+    environment:
+      SCOUTLINE_API_URL: http://api:8000
+      SCOUTLINE_API_TOKEN: ${SCOUTLINE_API_TOKEN:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    ports:
+      - "127.0.0.1:${SCOUTLINE_UI_PORT:-8815}:8501"
+    networks: [default, ingress_default]
+
+volumes:
+  pgdata:
+
+networks:
+  ingress_default:
+    external: true

@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scoutline"
+version = "0.1.0"
+description = "Lead research and outreach agent: researches each lead, drafts a sourced email, sends only after human approval."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Hamza Hameed" }]
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "psycopg[binary,pool]>=3.1",
+  "celery[redis]>=5.3",
+  "httpx>=0.27",
+  "pydantic>=2.6",
+  "pyyaml>=6.0",
+  "beautifulsoup4>=4.12",
+]
+
+[project.optional-dependencies]
+ui = ["streamlit>=1.36", "pandas>=2.0"]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["app*", "eval*"]
+
+[tool.setuptools.package-data]
+app = ["sample/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

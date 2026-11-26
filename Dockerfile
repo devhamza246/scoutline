@@ -1,0 +1,12 @@
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY app ./app
+COPY eval ./eval
+COPY ui ./ui
+RUN pip install ".[ui]" && useradd --create-home --uid 10003 scoutline
+USER scoutline
+EXPOSE 8000 8501
+CMD ["uvicorn", "app.api:get_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

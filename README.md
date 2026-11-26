@@ -1,0 +1,134 @@
+# Scoutline
+
+**An agent researches each lead and drafts the email. You approve in one click. Nothing sends without you.**
+
+Give Scoutline an ideal-customer profile and your offer. It finds leads, deduplicates them against your database, reads each
+company's own website and recent news, writes a short personalised email whose every claim links to a source, runs a checker
+for unverifiable claims and spammy phrasing, and puts the draft in an approval queue. You approve, edit or reject. Only
+approved emails are sent, through a rate-limited, opt-out-enforcing sender, and every step is logged as a CRM activity record.
+
+**Live sandbox:** https://scoutline.hamzacodes.dev. It runs on **fictional sample companies with a rule-based stand-in for
+the language model and a dry-run mailer**: nothing is fetched from the internet and no email is ever delivered. It shows the
+full workflow and the safety rules; it does not show real writing quality (see [What is measured](#what-is-measured-and-what-is-not)).
+
+## How it works
+
+```mermaid
+flowchart LR
+  ICP[ICP + offer] --> Q[Celery job]
+  Q --> S[Lead source<br/>Apollo or sample]
+  S --> D{Compliance + dedupe<br/>business email, suppression,<br/>duplicates, company cooldown}
+  D --> R[Research agent<br/>tool loop: fetch_page, search_news,<br/>record_fact]
+  R -- "facts verified:<br/>quote must be in a fetched page" --> B[(Brief + source links)]
+  B --> W[Draft agent<br/>claims mapped to fact ids]
+  W --> C[Checker<br/>unsourced claims, numbers,<br/>spam, placeholders]
+  C --> A[[Approval queue<br/>approve / edit / reject]]
+  A -- approved only --> M[Sender<br/>caps, interval, suppression,<br/>opt-out link, postal address]
+  M --> G[SendGrid or dry-run]
+  A & M & R --> L[(Postgres: leads, briefs, drafts,<br/>events = CRM log)]
+```
+
+1. **ICP and sourcing.** A form takes industry, company size, job titles and your offer; a Celery job asks the lead source
+   (Apollo, or the sample source) for candidates and drops anything non-compliant or duplicate before it is stored.
+2. **Research agent.** A tool-using loop with three tools: `fetch_page` (the lead's own site, plus news URLs the search
+   returned), `search_news`, and `record_fact`. **Source traceability is enforced by code, not by asking the model nicely:**
+   `record_fact` accepts a fact only if its quote occurs verbatim in a page that was actually fetched this session and every
+   number in the statement appears in that quote. A fabricated fact is rejected back to the model and never reaches the brief.
+3. **Draft agent.** Writes the email from the brief and your offer and lists each claim with the fact ids behind it.
+4. **Checker.** Deterministic rules: any sentence that makes a claim about the prospect must map to a recorded fact; numbers
+   must be traceable; no placeholders, false familiarity ("as we discussed"), deceptive subjects, spam phrases or links.
+   Blocking flags stop approval unless the reviewer explicitly overrides.
+5. **Approval queue.** The reviewer sees the draft next to the brief with source links, edits inline (the checker re-runs) and
+   approves or rejects.
+6. **Sending.** Only approved drafts. Every send re-checks the rules at send time (below).
+
+## Compliance and safety (enforced in code, tested)
+
+| Rule | Where |
+|---|---|
+| Nothing sends without approval | `send_draft` refuses any draft that is not `approved`; approval is a separate API call |
+| Business emails only | personal-mailbox and disposable domains rejected at sourcing and at send time |
+| Opt-out in every email | signed one-click link + `List-Unsubscribe` and `List-Unsubscribe-Post` headers; a GET never unsubscribes anyone (link scanners), the confirm POST does |
+| Postal address | appended to every email; real sending refuses to start without one (CAN-SPAM) |
+| Suppression list | email and whole-domain entries; checked at sourcing and again at send time; opt-outs cancel pending drafts |
+| Rate limits | daily cap, minimum interval between sends, one email per company per 30 days; a rate-limited draft stays approved and is retried |
+| No accidental real sending | needs `SCOUTLINE_SENDING_ENABLED=1`, SendGrid key, from address, postal address, API token and a non-default secret; otherwise the dry-run mailer is used. Reserved/test domains (`.example`, `.test`) can never be delivered |
+| Agent cannot be steered by web pages | page text is untrusted data; the agent has no tool that sends or writes; `fetch_page` is limited to the company's domain and URLs the news search returned |
+| SSRF-safe fetching | public IPs only, re-validated after each redirect, default ports only, size/time limits, robots.txt honoured, one request per second per host |
+
+GDPR/CAN-SPAM notes: this is B2B outreach to work addresses with a clear opt-out and sender identity. Whether outreach to a
+given person is lawful (for example under GDPR "legitimate interest" or national rules such as Germany's) depends on their
+jurisdiction and your situation; configure the suppression list and ICP accordingly and take legal advice before sending at scale.
+
+## What is measured, and what is not
+
+Honest status against the targets in the brief:
+
+| Target | Status |
+|---|---|
+| Research + draft under 60 s per lead | **Pipeline measured, real model not yet.** With the rule-based sandbox model the 31-lead suite runs at p95 under 0.1 s. The real figure depends on Claude and the fetches; the app stores per-lead research and draft time and the Results tab reports average, p50 and p95 |
+| Under $0.10 per lead | **Not yet measured**: needs the real model. Cost is metered per call and stored per lead, with a hard per-lead ceiling (default $0.10) that fails a runaway lead |
+| At least 80% of drafts approved without edits (blind review of 30) | **Not yet run.** `python -m eval.blind_review export` produces an anonymised, shuffled CSV and `score` reports the rate with a 95% interval; it needs the real model's drafts and a human reviewer |
+| Every claim in a draft traces to a source link | **Verified**: enforced by `record_fact` verification and the checker; tests assert it for every sample lead, and the Gauge suite gates it in CI |
+| Nothing sends without approval; rate limit and opt-out enforced | **Verified** by tests, including double-send protection and suppression at send time |
+| Runs under Gauge in CI | **Done** for the agent path (31/31 on the baseline); results are also in the hosted Gauge dashboard |
+| Real integrations | **Apollo and SendGrid adapters are written to their public API docs and unit-tested against mocked HTTP, but have not been run against the live services** (no keys yet). Expect to adjust field names on the first real run |
+
+### A sample draft (from the sandbox's rule-based model, so it reads like a template)
+
+```
+Subject: Quick question for Harborline Freight
+
+Hi Mara,
+
+I saw that Harborline Freight opened a second warehouse in Antwerp in October 2026 to cut delivery times in Belgium.
+I also noticed that Harborline Freight hired a Head of Partnerships in September 2026 to grow its carrier network.
+I'm reaching out because we help B2B teams reach the right buyers with researched, personalised outreach.
+
+Would a short call next week be useful?
+
+Best,
+Alex
+```
+Sources: f1, f2 → `https://harborline.example/news` (verbatim quotes verified against the fetched page). Checker: clean.
+`harborline.example` is a fictional company on a reserved domain.
+
+### Cost breakdown (to be filled in with the real model)
+
+Per-lead cost is stored (`leads.cost_usd`, tokens in and out) and summed in the Results tab. Expected shape: one research loop of
+up to 8 tool turns on Sonnet (the dominant cost, mostly page text as input tokens), one draft call on Sonnet, and an optional
+Haiku claim check. At the published Sonnet 5.5 price of $2 / $10 per million tokens, about 25k input and 1.5k output tokens
+would cost roughly $0.065, which is why the default ceiling is $0.10. That is an estimate, not a measurement.
+
+## Run it
+
+```bash
+cp .env.example .env        # set SCOUTLINE_DB_PASSWORD and SCOUTLINE_SECRET (openssl rand -hex 32)
+docker compose --env-file .env up -d --build
+# UI http://localhost:8815   API http://localhost:8814/docs
+```
+
+It starts in **sandbox mode** by default. For real use set `SCOUTLINE_DEMO_MODE=0` and add `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`,
+and for sending `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME`, `SCOUTLINE_POSTAL_ADDRESS`,
+`SCOUTLINE_API_TOKEN` and `SCOUTLINE_SENDING_ENABLED=1`. Put the UI behind authentication (the API token protects writes, but the
+queue contains lead data). Use `SCOUTLINE_SENDGRID_SANDBOX=1` to validate SendGrid setup without delivering.
+
+## Tests and evaluation
+
+```bash
+pip install -e ".[ui,dev]" "git+https://github.com/devhamza246/gauge.git"
+docker run -d -e POSTGRES_PASSWORD=testadmin -p 127.0.0.1:55433:5432 postgres:16-alpine
+pytest                                   # 106 tests: fetch/SSRF, fact verification, checker, pipeline, sending rules, API, eval
+gauge ci -c eval/gauge.yml               # agent-path regression gate against eval/gauge-baseline.json
+python -m eval.blind_review export --n 30   # then fill in the verdicts and run `score`
+```
+
+## Known limits
+
+- Single workspace, no auth model beyond one API token (multi-user is out of scope for v1).
+- News search uses Google News RSS (titles and dates only), so facts from news are headline-level; the company's own pages carry the detail.
+- The checker is rules plus the fact-verification guarantee; it cannot judge whether a true fact is a good hook. That is what the human reviewer is for.
+- DNS rebinding between the address check and the connection is a residual SSRF risk; run the worker with no route to internal networks.
+- No reply handling or follow-ups, no LinkedIn automation, no HubSpot/Salesforce sync (v2).
+
+MIT licensed.

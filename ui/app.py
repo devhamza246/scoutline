@@ -1,0 +1,178 @@
+"""Streamlit front end: ICP form, approval queue (the heart of the product), activity log, measured results."""
+import os
+import time
+
+import httpx
+import pandas as pd
+import streamlit as st
+
+API = os.environ.get("SCOUTLINE_API_URL", "http://localhost:8000").rstrip("/")
+TOKEN = os.environ.get("SCOUTLINE_API_TOKEN", "")
+
+st.set_page_config(page_title="Scoutline", page_icon="🧭", layout="wide")
+
+
+def api(method: str, path: str, **kw):
+    headers = {"X-API-Token": TOKEN} if TOKEN else {}
+    try:
+        r = httpx.request(method, f"{API}{path}", headers=headers, timeout=60, **kw)
+    except httpx.HTTPError as exc:
+        return None, f"The API is unavailable ({exc.__class__.__name__})."
+    if r.status_code >= 400:
+        try:
+            detail = r.json().get("detail", r.text)
+        except ValueError:
+            detail = r.text
+        return None, detail if isinstance(detail, str) else str(detail)
+    return r.json(), None
+
+
+status, err = api("GET", "/api/status")
+if err:
+    st.error(err)
+    st.stop()
+
+st.title("Scoutline")
+st.caption("An agent researches each lead and drafts the email. You approve in one click. Nothing sends without you.")
+
+with st.sidebar:
+    if status["demo_mode"]:
+        st.warning("**Sandbox.** Fictional sample companies, a rule-based stand-in for the model, and a dry-run mailer: "
+                   "nothing is fetched from the internet and no email is ever delivered.")
+    else:
+        st.success(f"Live: {status['sources']} · {status['model']} · mailer: {status['mailer']}")
+        if not status["real_sending"]:
+            st.info("Sending is not enabled yet: " + "; ".join(status["sending_blockers"]))
+    lim = status["limits"]
+    st.markdown("**Rules enforced on every send**")
+    st.markdown(f"- approval required\n- business emails only\n- opt-out link + postal address in every email\n"
+                f"- suppression list honoured\n- max {lim['daily_send_cap']}/day, {lim['min_send_interval_s']}s apart\n"
+                f"- one email per company per {lim['per_company_cooldown_days']} days")
+    if status["demo_mode"] and st.button("Reset demo data", use_container_width=True):
+        api("POST", "/api/demo/reset")
+        st.rerun()
+
+tab_find, tab_queue, tab_log, tab_results = st.tabs(["1 · Find leads", "2 · Approval queue", "3 · Activity log", "4 · Results"])
+
+# ---------------------------------------------------------------------------------------------------------------------
+with tab_find:
+    with st.form("icp"):
+        c1, c2 = st.columns(2)
+        industry = c1.text_input("Industry", value="logistics", help="Sample industries: logistics, saas, fintech, healthtech, manufacturing, energy, insurance, hospitality…")
+        titles = c2.text_input("Job titles (comma separated)", value="VP, Head")
+        c3, c4, c5 = st.columns(3)
+        min_size = c3.number_input("Company size from", min_value=1, value=50)
+        max_size = c4.number_input("to", min_value=1, value=400)
+        wanted = c5.slider("How many leads", 1, 10, 5)
+        offer = st.text_area("Your offer (one or two sentences, starting with 'we help…')",
+                             value="we help logistics teams cut manual dispatch work with an AI scheduling assistant", height=80)
+        go = st.form_submit_button("Find and research leads", type="primary")
+    if go:
+        body = {"name": f"{industry} {titles}"[:70], "industry": industry, "min_size": int(min_size), "max_size": int(max_size),
+                "titles": [t.strip() for t in titles.split(",") if t.strip()], "offer": offer, "wanted": wanted}
+        res, e = api("POST", "/api/icps", json=body)
+        if e:
+            st.error(e)
+        else:
+            st.session_state["icp_id"] = res["id"]
+    icp_id = st.session_state.get("icp_id")
+    if icp_id:
+        box = st.empty()
+        for _ in range(40):
+            icp, e = api("GET", f"/api/icps/{icp_id}")
+            if e:
+                box.error(e)
+                break
+            counts = icp["lead_counts"]
+            working = counts.get("new", 0) + counts.get("researching", 0)
+            box.info(f"Search {icp['status']}: {icp['found']} leads found · "
+                     + ", ".join(f"{n} {k}" for k, n in counts.items()))
+            if icp["status"] in ("done", "failed") and working == 0:
+                break
+            time.sleep(1.5)
+        if icp and icp.get("error"):
+            st.error(icp["error"])
+        leads, _ = api("GET", "/api/leads", params={"icp_id": icp_id})
+        if leads:
+            df = pd.DataFrame(leads)[["first_name", "last_name", "title", "company_name", "company_size", "status", "total_ms", "cost_usd", "error"]]
+            df["seconds"] = (df.pop("total_ms") / 1000).round(2)
+            st.dataframe(df, use_container_width=True, hide_index=True)
+            st.caption("Drafted leads are waiting in the approval queue.")
+
+# ---------------------------------------------------------------------------------------------------------------------
+with tab_queue:
+    drafts, e = api("GET", "/api/drafts", params={"status": "pending"})
+    if e:
+        st.error(e)
+        drafts = []
+    st.subheader(f"{len(drafts)} draft(s) waiting for your decision")
+    for d in drafts:
+        lead, checks = d["lead"], d["checks"]
+        blocked = not checks.get("passed", True)
+        with st.container(border=True):
+            h1, h2 = st.columns([3, 2])
+            h1.markdown(f"### {lead['first_name']} {lead['last_name']}, {lead['title']}")
+            h1.caption(f"{lead['company_name']} · {lead['company_size'] or '?'} employees · {lead['industry']} · {lead['email']} · source: {lead['source']}")
+            h2.markdown("**Checker:** " + ("🟢 clean" if not checks.get("flags") else ("🔴 blocked" if blocked else "🟡 warnings")))
+            left, right = st.columns([3, 2])
+            with left:
+                subject = st.text_input("Subject", value=d["subject"], key=f"s{d['id']}")
+                body = st.text_area("Email", value=d["body"], height=260, key=f"b{d['id']}")
+                st.caption("The opt-out link and postal address are appended automatically when the email is sent.")
+            with right:
+                st.markdown("**Research brief: every claim links to its source**")
+                for f in d["facts"] or []:
+                    st.markdown(f"**{f['id']}** {f['statement']}  \n> {f['quote']}  \n[source]({f['source_url']})")
+                for fl in checks.get("flags", []):
+                    (st.error if fl["severity"] == "block" else st.warning)(fl["message"])
+            a1, a2, a3, a4 = st.columns([1, 1, 2, 2])
+            override = False
+            if blocked:
+                override = a4.checkbox("Override the checker", key=f"o{d['id']}")
+            if a1.button("Approve", key=f"a{d['id']}", type="primary", disabled=blocked and not override):
+                if subject != d["subject"] or body != d["body"]:
+                    _, e = api("POST", f"/api/drafts/{d['id']}/edit", json={"subject": subject, "body": body})
+                    if e:
+                        st.error(e)
+                res, e = api("POST", f"/api/drafts/{d['id']}/approve", json={"override": override})
+                if e:
+                    st.error(e)
+                else:
+                    st.success(f"Approved. {res['send_detail']} (mailer: {res['mailer']})")
+                    time.sleep(0.8)
+                    st.rerun()
+            if a2.button("Save edits", key=f"e{d['id']}"):
+                res, e = api("POST", f"/api/drafts/{d['id']}/edit", json={"subject": subject, "body": body})
+                st.error(e) if e else st.rerun()
+            reason = a3.text_input("Reject reason", key=f"r{d['id']}", label_visibility="collapsed", placeholder="Reason (optional)")
+            if a3.button("Reject", key=f"x{d['id']}"):
+                _, e = api("POST", f"/api/drafts/{d['id']}/reject", json={"reason": reason})
+                st.error(e) if e else st.rerun()
+    if not drafts:
+        st.info("No drafts waiting. Run a search in the first tab.")
+
+# ---------------------------------------------------------------------------------------------------------------------
+with tab_log:
+    events, e = api("GET", "/api/activity", params={"limit": 200})
+    if events:
+        rows = [{"time": ev["at"][:19].replace("T", " "), "event": ev["kind"], "company": ev.get("company_name") or "",
+                 "detail": ", ".join(f"{k}={v}" for k, v in ev["detail"].items() if k not in ("icp_id",))[:160]} for ev in events]
+        st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+    else:
+        st.info("Nothing yet.")
+    st.caption("Every state change is logged here: this is the CRM record.")
+
+# ---------------------------------------------------------------------------------------------------------------------
+with tab_results:
+    s, e = api("GET", "/api/stats")
+    if s:
+        pl, rv = s["per_lead"], s["review"]
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Avg time per lead", f"{pl['avg_seconds']}s", help="Target: under 60s (research + draft, measured wall-clock)")
+        c2.metric("Avg cost per lead", f"${pl['avg_cost_usd']:.4f}", help="Target: under $0.10. The sandbox uses no paid model, so this is $0.")
+        rate = rv["approval_without_edits_rate"]
+        c3.metric("Approved without edits", "n/a" if rate is None else f"{rate:.0%}", help="Target: 80% on a blind review of 30 drafts")
+        c4.metric("Reviewed", rv["reviewed"])
+        st.write("**Leads:**", s["leads"], "  **Drafts:**", s["drafts"], "  **Checker:**", s["checker"])
+        if status["demo_mode"]:
+            st.caption("In the sandbox these numbers measure the pipeline, not writing quality: drafts are templates from a rule-based model.")

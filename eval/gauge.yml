@@ -1,0 +1,17 @@
+# Regression gate for the agent path (research -> draft -> check) over all sample leads, run in CI by the Gauge action.
+name: scoutline-drafts
+dataset: dataset.jsonl
+app: eval.gauge_app:run
+concurrency: 4
+scorers:
+  - type: python
+    name: sourced
+    path: eval.scorers:sourced
+  - type: python
+    name: compliant_tone
+    path: eval.scorers:compliant_tone
+thresholds:
+  max_pass_rate_drop: 0.0
+  max_new_failures: 0
+  max_cost_increase: 1.0
+  max_latency_increase: 10.0   # CI runners are noisy and the demo model is instant
