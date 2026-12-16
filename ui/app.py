@@ -9,7 +9,7 @@ import streamlit as st
 API = os.environ.get("SCOUTLINE_API_URL", "http://localhost:8000").rstrip("/")
 TOKEN = os.environ.get("SCOUTLINE_API_TOKEN", "")
 
-st.set_page_config(page_title="Scoutline", page_icon="🧭", layout="wide")
+st.set_page_config(page_title="Scoutline", page_icon=os.path.join(os.path.dirname(__file__), "favicon.png"), layout="wide")
 
 
 def api(method: str, path: str, **kw):
@@ -28,6 +28,9 @@ def api(method: str, path: str, **kw):
 
 
 from tour import run_tour, tour_button
+import style
+
+style.inject()
 
 with st.spinner("Loading Scoutline…"):
     status, err = api("GET", "/api/status")
@@ -35,8 +38,7 @@ if err:
     st.error(err)
     st.stop()
 
-st.title("Scoutline")
-st.caption("An agent researches each lead and drafts the email. You approve in one click. Nothing sends without you.")
+style.masthead(("An agent researches each lead and drafts the email.", "You approve in one click. Nothing sends without you."))
 
 with st.expander("What is this? (short version)", expanded=False):
     g1, g2, g3 = st.columns(3)
@@ -64,10 +66,9 @@ with st.sidebar:
         if not status["real_sending"]:
             st.info("Sending is not enabled yet: " + "; ".join(status["sending_blockers"]))
     lim = status["limits"]
-    st.markdown("**Rules enforced on every send**")
-    st.markdown(f"- approval required\n- business emails only\n- opt-out link + postal address in every email\n"
-                f"- suppression list honoured\n- max {lim['daily_send_cap']}/day, {lim['min_send_interval_s']}s apart\n"
-                f"- one email per company per {lim['per_company_cooldown_days']} days")
+    style.rules_ledger(["approval required", "business emails only", "opt-out link + postal address in every email",
+                        "suppression list honoured", f"max {lim['daily_send_cap']}/day, {lim['min_send_interval_s']}s apart",
+                        f"one email per company per {lim['per_company_cooldown_days']} days"])
     if status["demo_mode"] and st.button("Reset demo data", use_container_width=True):
         api("POST", "/api/demo/reset")
         st.rerun()
@@ -164,30 +165,30 @@ with tab_queue:
     if e:
         st.error(e)
         drafts = []
-    st.subheader(f"{len(drafts)} draft(s) waiting for your decision")
+    st.subheader(f"{len(drafts)} draft{'' if len(drafts) == 1 else 's'} waiting for your decision")
     for d in drafts:
         lead, checks = d["lead"], d["checks"]
         blocked = not checks.get("passed", True)
-        with st.container(border=True):
+        state = "clean" if not checks.get("flags") else ("block" if blocked else "warn")
+        with st.container(key=f"draft-{state}-{d['id']}"):
             h1, h2 = st.columns([3, 2])
-            h1.markdown(f"### {lead['first_name']} {lead['last_name']}, {lead['title']}")
-            h1.caption(f"{lead['company_name']} · {lead['company_size'] or '?'} employees · {lead['industry']} · {lead['email']} · source: {lead['source']}")
-            h2.markdown("**Checker:** " + ("🟢 clean" if not checks.get("flags") else ("🔴 blocked" if blocked else "🟡 warnings")))
+            h1.markdown(style.lead_head(f"{lead['first_name']} {lead['last_name']}", lead["title"],
+                                        f"{lead['company_name']} · {lead['company_size'] or '?'} employees · {lead['industry']} · "
+                                        f"{lead['email']} · source: {lead['source']}"), unsafe_allow_html=True)
+            h2.markdown(style.verdict(state), unsafe_allow_html=True)
             left, right = st.columns([3, 2])
             with left:
                 subject = st.text_input("Subject", value=d["subject"], key=f"s{d['id']}")
                 body = st.text_area("Email", value=d["body"], height=260, key=f"b{d['id']}")
                 st.caption("The opt-out link and postal address are appended automatically when the email is sent.")
             with right:
-                st.markdown("**Research brief: every claim links to its source**")
-                for f in d["facts"] or []:
-                    st.markdown(f"**{f['id']}** {f['statement']}  \n> {f['quote']}  \n[source]({f['source_url']})")
+                st.markdown(style.facts_html(d["facts"] or []), unsafe_allow_html=True)
                 for fl in checks.get("flags", []):
                     (st.error if fl["severity"] == "block" else st.warning)(fl["message"])
-            a1, a2, a3, a4 = st.columns([1, 1, 2, 2])
+            a1, a2, a3, a4, a5 = st.columns([1, 1, 2, 1, 2])
             override = False
             if blocked:
-                override = a4.checkbox("Override the checker", key=f"o{d['id']}")
+                override = a5.checkbox("Override the checker", key=f"o{d['id']}")
             if a1.button("Approve", key=f"a{d['id']}", type="primary", disabled=blocked and not override):
                 if subject != d["subject"] or body != d["body"]:
                     _, e = api("POST", f"/api/drafts/{d['id']}/edit", json={"subject": subject, "body": body})
@@ -205,7 +206,7 @@ with tab_queue:
                 res, e = api("POST", f"/api/drafts/{d['id']}/edit", json={"subject": subject, "body": body})
                 st.error(e) if e else st.rerun()
             reason = a3.text_input("Reject reason", key=f"r{d['id']}", label_visibility="collapsed", placeholder="Reason (optional)")
-            if a3.button("Reject", key=f"x{d['id']}"):
+            if a4.button("Reject", key=f"x{d['id']}"):
                 _, e = api("POST", f"/api/drafts/{d['id']}/reject", json={"reason": reason})
                 st.error(e) if e else st.rerun()
     if not drafts:
@@ -233,7 +234,10 @@ with tab_results:
         rate = rv["approval_without_edits_rate"]
         c3.metric("Approved without edits", "n/a" if rate is None else f"{rate:.0%}", help="Target: 80% on a blind review of 30 drafts")
         c4.metric("Reviewed", rv["reviewed"])
-        st.write("**Leads:**", s["leads"], "  **Drafts:**", s["drafts"], "  **Checker:**", s["checker"])
+        t1, t2, t3 = st.columns(3)
+        for col, label, counts in ((t1, "Leads", s["leads"]), (t2, "Drafts", s["drafts"]), (t3, "Checker", s["checker"])):
+            col.markdown(f"**{label}**")
+            col.markdown("\n".join(f"- {k}: {v}" for k, v in counts.items()) if counts else "Nothing yet.")
         if status["demo_mode"]:
             st.caption("In the sandbox these numbers measure the pipeline, not writing quality: drafts are templates from a rule-based model.")
 
