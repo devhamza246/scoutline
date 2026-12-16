@@ -1,0 +1,17 @@
+# Theme for the Streamlit UI. Colours match ui/style.py (desk, sheet, ink, verdigris).
+# The container's working directory is /app, so the Dockerfile copies this folder to /app/.streamlit.
+[theme]
+base = "light"
+primaryColor = "#1D6B58"
+backgroundColor = "#DDE2D8"
+secondaryBackgroundColor = "#F7F7F1"
+textColor = "#17211B"
+font = "sans-serif"
+borderColor = "#AEB8A8"
+baseRadius = "3px"
+
+[theme.sidebar]
+backgroundColor = "#17211B"
+secondaryBackgroundColor = "#243229"
+textColor = "#E4E9DE"
+borderColor = "#3A4A3F"

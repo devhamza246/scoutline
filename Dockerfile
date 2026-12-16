@@ -6,6 +6,7 @@ COPY pyproject.toml README.md ./
 COPY app ./app
 COPY eval ./eval
 COPY ui ./ui
+COPY ui/.streamlit ./.streamlit
 RUN pip install ".[ui]" && useradd --create-home --uid 10003 scoutline
 USER scoutline
 EXPOSE 8000 8501
