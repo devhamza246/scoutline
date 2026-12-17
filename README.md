@@ -145,3 +145,9 @@ python -m eval.blind_review export --n 30   # then fill in the verdicts and run 
 - No reply handling or follow-ups, no LinkedIn automation, no HubSpot/Salesforce sync (v2).
 
 MIT licensed.
+
+---
+
+More on how Scoutline was designed and what it does: [Scoutline project write-up on hamzacodes.dev](https://hamzacodes.dev/projects/scoutline).
+
+Built by Hamza Hameed, Python backend & AI engineer in Lahore - [hamzacodes.dev](https://hamzacodes.dev)
