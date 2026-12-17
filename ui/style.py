@@ -26,7 +26,8 @@ CSS = """
 html,body,.stApp,[data-testid="stAppViewContainer"]{background:var(--desk);color:var(--ink);font-family:var(--ui);}
 .stApp *{font-family:var(--ui);}
 .stApp [data-testid="stIconMaterial"],.stApp [class*="material-icons"],.stApp [data-testid="stExpanderToggleIcon"]{font-family:"Material Symbols Rounded","Material Icons"!important;}
-[data-testid="stHeader"]{background:transparent;}
+[data-testid="stHeader"]{background:var(--desk);}
+@media (max-width:1024px),(pointer:coarse){html .stApp button[data-testid^="stBaseButton"],html .stApp button[role="tab"],html .stApp button[data-testid="stExpandSidebarButton"],html .stApp button[data-testid="stMainMenuButton"]{min-height:44px;min-width:44px;}}
 [data-testid="stToolbar"],[data-testid="stDecoration"],[data-testid="stStatusWidget"]{display:none;}
 .block-container{max-width:1120px;padding:2.2rem 2rem 5rem;}
 h1,h2,h3,h4{font-family:var(--ui);color:var(--ink);letter-spacing:-.015em;}
