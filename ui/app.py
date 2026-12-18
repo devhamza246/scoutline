@@ -108,8 +108,7 @@ with tab_find:
                     break
                 counts = icp["lead_counts"]
                 working = counts.get("new", 0) + counts.get("researching", 0)
-                box.info(f"Search {icp['status']}: {icp['found']} leads found · "
-                         + ", ".join(f"{n} {k}" for k, n in counts.items()))
+                box.markdown(style.pipeline_html(icp), unsafe_allow_html=True)
                 if icp["status"] in ("done", "failed") and working == 0:
                     break
                 time.sleep(1.5)
