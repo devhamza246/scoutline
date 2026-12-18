@@ -44,13 +44,13 @@ a,.stApp a{color:var(--verdigris-d);text-underline-offset:3px;text-decoration-th
 .brand svg{width:30px;height:30px;flex:none;}
 .mast .headline{font-size:clamp(1.6rem,2.7vw,2.25rem);line-height:1.1;font-weight:650;letter-spacing:-.025em;max-width:26ch;color:var(--ink);}
 .mast .headline span{display:block;color:var(--muted);margin-top:.3rem;}
-.specimen{margin:0;background:var(--sheet);border:1px solid var(--rule);padding:1.1rem 1.3rem 1rem;transform:rotate(1.2deg);box-shadow:4px 4px 0 var(--rule-soft);}
+.specimen{--tilt:1.2deg;margin:0;background:var(--sheet);border:1px solid var(--rule);padding:1.1rem 1.3rem 1rem;transform:rotate(var(--tilt));box-shadow:4px 4px 0 var(--rule-soft);}
 .specimen p{font-family:var(--doc);font-size:1.02rem;line-height:1.55;margin:0 0 .7rem;}
-.specimen mark,.fact mark{background:linear-gradient(transparent 12%,var(--mark) 12%,var(--mark) 92%,transparent 92%);color:inherit;padding:0 .12em;}
+.specimen mark,.fact mark{background:linear-gradient(transparent 12%,var(--mark) 12%,var(--mark) 92%,transparent 92%) no-repeat left center/100% 100%;color:inherit;padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
 .specimen sup{font-family:var(--ui);font-weight:700;font-size:.7em;color:var(--pen);padding-left:.1em;}
 .specimen figcaption{font-size:.82rem;color:var(--muted);border-top:1px solid var(--rule-soft);padding-top:.5rem;}
 .specimen figcaption b{color:var(--pen);font-weight:700;}
-@media (max-width:820px){.mast{grid-template-columns:1fr;gap:1.6rem}.specimen{transform:none}.block-container{padding:1.4rem 1rem 4rem}}
+@media (max-width:820px){.mast{grid-template-columns:1fr;gap:1.6rem}.specimen{--tilt:0deg}.block-container{padding:4.4rem 1rem 4rem}}
 
 /* tabs: index tabs on the desk */
 [data-baseweb="tab-list"]{gap:.25rem;border-bottom:1px solid var(--ink);}
@@ -98,7 +98,7 @@ div[class*="st-key-draft-block-"]{border-left-color:var(--pen);}
 [data-testid="stSlider"] [role="slider"]{background:var(--ink)!important;border-color:var(--ink)!important;}
 
 /* buttons */
-.stApp .stButton button,.stApp [data-testid="stFormSubmitButton"] button,.stApp [data-testid="stDownloadButton"] button{border-radius:2px;font-weight:650;font-size:.97rem;padding:.5rem 1.1rem;min-height:2.6rem;transition:background-color .12s,color .12s;}
+.stApp .stButton button,.stApp [data-testid="stFormSubmitButton"] button,.stApp [data-testid="stDownloadButton"] button{border-radius:2px;font-weight:650;font-size:.97rem;padding:.5rem 1.1rem;min-height:2.6rem;transition:background-color .15s,color .15s,transform .12s var(--ease);}
 .stApp button[data-testid="stBaseButton-primary"],.stApp button[data-testid="stBaseButton-primaryFormSubmit"]{background:var(--verdigris);border:1px solid var(--verdigris-d);color:#fff;}
 .stApp button[data-testid="stBaseButton-primary"]:hover,.stApp button[data-testid="stBaseButton-primaryFormSubmit"]:hover{background:var(--verdigris-d);color:#fff;}
 .stApp button[data-testid="stBaseButton-primary"]:disabled{background:var(--rule-soft);border-color:var(--rule);color:var(--muted);}
@@ -135,7 +135,74 @@ hr{border-color:var(--rule);}
 .ledger li{display:grid;grid-template-columns:1.1rem 1fr;gap:.5rem;padding:.5rem 0;border-top:1px solid #3A4A3F;font-size:.93rem;line-height:1.35;}
 .ledger li::before{content:"";width:.55rem;height:.3rem;border-left:2px solid var(--mark);border-bottom:2px solid var(--mark);transform:rotate(-45deg);margin-top:.35rem;}
 
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;}}
+/* ===== motion: transform/opacity only (one paint-only exception: the highlighter sweep); all of it off under reduced motion ===== */
+:root{--ease:cubic-bezier(.22,1,.36,1);--t-fast:.18s;--t-base:.38s;--t-slow:.7s;}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slide-in{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+@keyframes drop{from{opacity:0;transform:translateY(-18px) rotate(-1.5deg)}to{opacity:1;transform:translateY(0) rotate(var(--tilt))}}
+@keyframes stamp{from{opacity:0;transform:scale(1.4)}60%{opacity:1;transform:scale(.95)}to{opacity:1;transform:scale(1)}}
+@keyframes stamp-block{from{opacity:0;transform:scale(1.5) rotate(-8deg)}60%{opacity:1;transform:scale(.95) rotate(-1deg)}to{opacity:1;transform:scale(1) rotate(-2deg)}}
+@keyframes needle{from{transform:rotate(-70deg)}60%{transform:rotate(14deg)}to{transform:rotate(0deg)}}
+@keyframes sweep{from{background-size:0% 100%}to{background-size:100% 100%}}
+@keyframes pop{from{opacity:0;transform:rotate(-45deg) scale(0)}to{opacity:1;transform:rotate(-45deg) scale(1)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes glide{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+.brand svg path:last-child{transform-box:fill-box;transform-origin:50% 50%;animation:needle var(--t-slow) var(--ease) .15s backwards;}
+.mast .brand{animation:rise var(--t-base) var(--ease) backwards;}
+.mast .headline{animation:rise var(--t-slow) var(--ease) .08s backwards;}
+.specimen{animation:drop var(--t-slow) var(--ease) .2s backwards;}
+.specimen mark{animation:sweep .8s var(--ease) .9s backwards;}
+.specimen sup{display:inline-block;animation:stamp .4s var(--ease) 1.5s backwards;}
+
+[data-baseweb="tab-panel"]{animation:rise .22s var(--ease) backwards;}
+[data-baseweb="tab"]{transition:color var(--t-fast),background-color var(--t-fast);}
+[data-testid="stAlert"]{animation:slide-in var(--t-base) var(--ease) backwards;}
+[data-testid="stDataFrame"]{animation:rise var(--t-base) var(--ease) backwards;}
+[data-testid="stForm"]{animation:rise var(--t-base) var(--ease) backwards;}
+
+/* approval queue: sheets deal onto the desk one after another, lift a touch on hover */
+div[class*="st-key-draft-"]{animation:rise .5s var(--ease) backwards;transition:transform var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);}
+[data-testid="stLayoutWrapper"]:nth-child(3) > div[class*="st-key-draft-"]{animation-delay:0.09s}[data-testid="stLayoutWrapper"]:nth-child(4) > div[class*="st-key-draft-"]{animation-delay:0.18s}[data-testid="stLayoutWrapper"]:nth-child(5) > div[class*="st-key-draft-"]{animation-delay:0.27s}[data-testid="stLayoutWrapper"]:nth-child(6) > div[class*="st-key-draft-"]{animation-delay:0.36s}[data-testid="stLayoutWrapper"]:nth-child(7) > div[class*="st-key-draft-"]{animation-delay:0.45s}
+@media (hover:hover){div[class*="st-key-draft-"]:hover{transform:translateY(-2px);}}
+.chip{animation:stamp .45s var(--ease) .35s backwards;}
+.chip-block{animation-name:stamp-block;}
+.fact{animation:rise var(--t-base) var(--ease) backwards;}
+.fact:nth-child(2){animation-delay:.3s}.fact:nth-child(3){animation-delay:.42s}.fact:nth-child(4){animation-delay:.54s}.fact:nth-child(5){animation-delay:.66s}.fact:nth-child(n+6){animation-delay:.78s}
+.fact .fid{animation:stamp .4s var(--ease) backwards;animation-delay:inherit;}
+.fact mark{animation:sweep .6s var(--ease) .5s backwards;}
+.fact .ok{grid-column:2;display:flex;align-items:center;gap:.45rem;font-size:.8rem;font-weight:600;color:var(--verdigris-d);}
+.fact .ok i{display:block;width:.6rem;height:.34rem;margin:-.1rem .1rem 0 .15rem;border-left:2px solid var(--verdigris);border-bottom:2px solid var(--verdigris);transform:rotate(-45deg);animation:pop .35s var(--ease) 1s backwards;}
+
+/* results and sidebar */
+[data-testid="stMetric"]{animation:rise var(--t-base) var(--ease) backwards;}
+[data-testid="stColumn"]:nth-child(2) [data-testid="stMetric"]{animation-delay:.08s}[data-testid="stColumn"]:nth-child(3) [data-testid="stMetric"]{animation-delay:.16s}[data-testid="stColumn"]:nth-child(4) [data-testid="stMetric"]{animation-delay:.24s}
+.ledger li{animation:slide-in var(--t-base) var(--ease) backwards;}
+.ledger li:nth-child(2){animation-delay:.06s}.ledger li:nth-child(3){animation-delay:.12s}.ledger li:nth-child(4){animation-delay:.18s}.ledger li:nth-child(5){animation-delay:.24s}.ledger li:nth-child(6){animation-delay:.3s}
+.ledger li::before{animation:pop .3s var(--ease) .5s backwards;}
+
+/* buttons: a 1px press */
+.stApp .stButton button:active,.stApp [data-testid="stFormSubmitButton"] button:active,.stApp [data-testid="stDownloadButton"] button:active{transform:scale(.98);}
+
+/* agent progress: three steps and a bar, redrawn on every poll (same DOM node, so the bar glides) */
+.pl{background:var(--sheet);border:1px solid var(--rule);border-left:5px solid var(--verdigris);border-radius:2px;padding:1rem 1.2rem 1rem;margin:.6rem 0 1rem;animation:slide-in var(--t-base) var(--ease) backwards;}
+.pl.is-failed{border-left-color:var(--pen);}
+.pl-steps{list-style:none;margin:0 0 .9rem;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem 1rem;}
+.pl-step{display:flex;align-items:center;gap:.55rem;font-weight:600;font-size:.93rem;color:var(--muted);}
+.pl-step.is-done,.pl-step.is-active{color:var(--ink);}
+.pl-dot{flex:none;width:1.15rem;height:1.15rem;border-radius:50%;border:2px solid var(--rule);position:relative;}
+.pl-step.is-active .pl-dot{border-color:var(--verdigris);background:var(--mark);animation:pulse 1.2s ease-in-out infinite;}
+.pl-step.is-done .pl-dot{border-color:var(--verdigris);background:var(--verdigris);}
+.pl-step.is-done .pl-dot::after{content:"";position:absolute;left:.26rem;top:.2rem;width:.45rem;height:.24rem;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg);animation:pop .3s var(--ease) backwards;}
+.pl-step.is-failed .pl-dot{border-color:var(--pen);background:var(--pen);}
+.pl-step.is-failed{color:var(--pen);}
+.pl-bar{height:6px;background:var(--rule-soft);border-radius:3px;overflow:hidden;position:relative;}
+.pl-bar i{position:absolute;inset:0;background:var(--verdigris);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .7s var(--ease);}
+.pl.is-live .pl-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(247,247,241,.55),transparent);animation:glide 1.4s linear infinite;}
+.pl-note{margin:.6rem 0 0;font-size:.88rem;color:var(--muted);}
+@media (max-width:640px){.pl-steps{grid-template-columns:1fr}}
+
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;}}
 """.replace("__FONTS__", FONTS)
 
 MARK_SVG = ('<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#17211B" stroke-width="2.5"/>'
@@ -171,6 +238,61 @@ def verdict(state: str) -> str:
     return f'<div class="verdict"><span class="chip chip-{state}">{label}</span></div>'
 
 
+def _counts(icp: dict) -> tuple[int, int, int, int]:
+    """(total leads, still being worked, processed, drafted) for a search."""
+    counts = icp.get("lead_counts") or {}
+    total = max(int(icp.get("found") or 0), sum(counts.values()))
+    working = counts.get("new", 0) + counts.get("researching", 0)
+    return total, working, max(total - working, 0), counts.get("drafted", 0)
+
+
+def pipeline_progress(icp: dict) -> float:
+    total, _, processed, _ = _counts(icp)
+    if not total:
+        return 1.0 if icp.get("status") == "done" else 0.0
+    return round(processed / total, 2)
+
+
+def pipeline_stages(icp: dict) -> list[tuple[str, str]]:
+    """The agent's three visible steps and their state: todo, active, done or failed."""
+    total, working, processed, drafted = _counts(icp)
+    status = icp.get("status")
+    find_label, work_label = "Find companies", "Research and draft"
+    if status == "failed" and not total:
+        return [(find_label, "failed"), (work_label, "todo"), ("Ready for approval", "todo")]
+    found = total > 0 or status == "done"
+    if not found:
+        return [(find_label, "active"), (work_label, "todo"), ("Ready for approval", "todo")]
+    busy = working > 0 or (status == "running" and processed < total)
+    finished = status == "done" and not working
+    work = "active" if busy else "done"
+    if total:
+        work_label = f"Research and draft ({processed} of {total})"
+    return [(find_label, "done"), (work_label, work), ("Ready for approval", "done" if finished and drafted else "todo")]
+
+
+def pipeline_html(icp: dict) -> str:
+    """Live progress card for a search: stepper, progress bar and a plain-words note (announced politely to screen readers)."""
+    total, working, processed, _ = _counts(icp)
+    stages = pipeline_stages(icp)
+    failed = (icp.get("lead_counts") or {}).get("failed", 0)
+    live = icp.get("status") in ("pending", "running") or working > 0
+    steps = "".join(f'<li class="pl-step is-{state}"><span class="pl-dot" aria-hidden="true"></span><span>{html.escape(label)}</span></li>'
+                    for label, state in stages)
+    if stages[0][1] == "failed":
+        note = "The search could not start."
+    elif stages[0][1] == "active":
+        note = "Looking for companies that match your description…"
+    elif live:
+        note = f"Reading each company's page, drafting and checking the email: {processed} of {total} leads processed."
+    else:
+        note = f"Done: {processed} of {total} leads processed" + (f", {failed} failed." if failed else ".") + " Drafts are in the approval queue."
+    cls = "pl" + (" is-live" if live else "") + (" is-failed" if stages[0][1] == "failed" else "")
+    return (f'<div class="{cls}" role="status" aria-live="polite"><ol class="pl-steps">{steps}</ol>'
+            f'<div class="pl-bar" aria-hidden="true"><i style="--p:{pipeline_progress(icp):.2f}"></i></div>'
+            f'<p class="pl-note">{html.escape(note)}</p></div>')
+
+
 def _norm(s: str) -> str:
     return re.sub(r"\W+", " ", s or "").strip().lower()
 
@@ -192,5 +314,6 @@ def facts_html(facts: list[dict]) -> str:
         link = _safe_url(f.get("source_url", ""))
         src = (f'<span class="src"><a href="{html.escape(link[0], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(link[1])}</a></span>'
                if link else "")
-        out.append(f'<div class="fact"><span class="fid">{html.escape(str(f.get("id", "")))}</span>{f"<div>{body}</div>" if body else ""}{q}{src}</div>')
+        ok = '<span class="ok"><i></i>quote verified on page</span>' if link and quote else ""
+        out.append(f'<div class="fact"><span class="fid">{html.escape(str(f.get("id", "")))}</span>{f"<div>{body}</div>" if body else ""}{q}{src}{ok}</div>')
     return "".join(out)
