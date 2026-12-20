@@ -108,6 +108,10 @@ docker compose --env-file .env up -d --build
 # UI http://localhost:8815   API http://localhost:8814/docs
 ```
 
+On the server, `scripts/deploy-server.sh [FULL_SHA]` pulls the image CI built and scanned for that commit
+(`ghcr.io/devhamza246/scoutline-app:<sha>`) instead of rebuilding; it falls back to a local build, and
+`SCOUTLINE_IMAGE_MODE=build` forces the local build.
+
 It starts in **sandbox mode** by default. For real use set `SCOUTLINE_DEMO_MODE=0` and add `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`,
 and for sending `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME`, `SCOUTLINE_POSTAL_ADDRESS`,
 `SCOUTLINE_API_TOKEN` and `SCOUTLINE_SENDING_ENABLED=1`. Put the UI behind authentication (the API token protects writes, but the
