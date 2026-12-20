@@ -1,6 +1,7 @@
 # Scoutline: Postgres + Redis + API + Celery worker/beat + Streamlit UI.
 #   cp .env.example .env     (set the passwords and the secret)
-#   docker compose --env-file .env up -d --build
+#   docker compose --env-file .env up -d --build        (builds locally, tag "local")
+#   scripts/deploy-server.sh [FULL_SHA]                  (pulls the CI-built image for that commit; falls back to a local build)
 # Safe by default: SCOUTLINE_DEMO_MODE=1 uses fictional sample leads, a rule-based model and a dry-run mailer.
 name: scoutline
 
@@ -54,7 +55,7 @@ services:
   api:
     container_name: scoutline-api
     build: .
-    image: scoutline-app:latest
+    image: ghcr.io/devhamza246/scoutline-app:${SCOUTLINE_IMAGE_TAG:-local}
     restart: unless-stopped
     environment: *app-env
     depends_on:
@@ -74,7 +75,7 @@ services:
 
   worker:
     container_name: scoutline-worker
-    image: scoutline-app:latest
+    image: ghcr.io/devhamza246/scoutline-app:${SCOUTLINE_IMAGE_TAG:-local}
     restart: unless-stopped
     command: ["celery", "-A", "app.tasks.celery_app", "worker", "--beat", "--loglevel=INFO", "--concurrency=2", "--schedule=/tmp/celerybeat-schedule"]
     environment: *app-env
@@ -90,7 +91,7 @@ services:
 
   ui:
     container_name: scoutline-ui
-    image: scoutline-app:latest
+    image: ghcr.io/devhamza246/scoutline-app:${SCOUTLINE_IMAGE_TAG:-local}
     restart: unless-stopped
     command: ["streamlit", "run", "/app/ui/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true",
               "--client.toolbarMode=minimal", "--browser.gatherUsageStats=false", "--server.fileWatcherType=none"]
