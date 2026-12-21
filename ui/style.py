@@ -62,6 +62,7 @@ a,.stApp a{color:var(--verdigris-d);text-underline-offset:3px;text-decoration-th
 @media (max-width:640px){[data-baseweb="tab-list"]{overflow-x:auto}[data-baseweb="tab"]{padding:.5rem .7rem;font-size:.9rem;white-space:nowrap}}
 
 /* sheets: forms, expanders, bordered containers */
+.st-key-result{scroll-margin-top:84px;outline:none;}
 [data-testid="stForm"],[data-testid="stExpander"] details,div[class*="st-key-draft-"]{background:var(--sheet);border:1px solid var(--rule);border-radius:3px;box-shadow:none;}
 [data-testid="stForm"]{padding:1.4rem 1.5rem;}
 [data-testid="stExpander"] details{margin-bottom:1.2rem;}

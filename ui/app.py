@@ -29,6 +29,7 @@ def api(method: str, path: str, **kw):
 
 from tour import run_tour, tour_button
 from tour_steps import READY_SELECTOR, SCOUTLINE_STEPS
+import scroll
 import style
 
 style.inject()
@@ -119,8 +120,11 @@ with tab_find:
         if leads:
             df = pd.DataFrame(leads)[["first_name", "last_name", "title", "company_name", "company_size", "status", "total_ms", "cost_usd", "error"]]
             df["seconds"] = (df.pop("total_ms") / 1000).round(2)
-            st.dataframe(df, use_container_width=True, hide_index=True)
-            st.caption("Drafted leads are waiting in the approval queue.")
+            with st.container(key="result"):
+                st.dataframe(df, use_container_width=True, hide_index=True)
+                st.caption("Drafted leads are waiting in the approval queue.")
+            if go:  # only a search the visitor just ran; a plain rerun leaves the page where it is
+                scroll.scroll_to_result()
 
 # ---------------------------------------------------------------------------------------------------------------------
 with tab_find:
