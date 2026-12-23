@@ -69,15 +69,17 @@ def test_sample_source_filters_by_icp():
 
 def test_apollo_source_maps_people_and_skips_locked_or_incomplete_rows():
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["X-Api-Key"] == "k" and request.url.path.endswith("/mixed_people/search")
-        return httpx.Response(200, json={"people": [
+        assert request.headers["X-Api-Key"] == "k" and request.url.path.startswith("/api/v1/")
+        if request.url.path.endswith("api_search"):
+            return httpx.Response(200, json={"people": [{"id": "1"}, {"id": "2"}, {"id": "3"}]})
+        return httpx.Response(200, json={"matches": [
             {"id": "1", "first_name": "Ada", "last_name": "L", "title": "CTO", "email": "ada@acme.com",
              "organization": {"name": "Acme", "primary_domain": "acme.com", "estimated_num_employees": 80, "industry": "software"}},
             {"id": "2", "first_name": "No", "last_name": "Mail", "title": "CEO", "email": None, "organization": {"name": "X", "primary_domain": "x.com"}},
             {"id": "3", "first_name": "No", "last_name": "Org", "title": "CEO", "email": "n@y.com", "organization": {}},
         ]})
     src = ApolloSource(Settings(apollo_key="k"), client=httpx.Client(transport=httpx.MockTransport(handler)))
-    out = src.find(ICP(titles=["CTO"], min_size=50, max_size=200, industry="software"), 5)
+    out = list(src.find(ICP(titles=["CTO"], min_size=50, max_size=200, industry="software"), 5))
     assert [c.email for c in out] == ["ada@acme.com"] and out[0].company_domain == "acme.com" and out[0].source == "apollo"
 
 

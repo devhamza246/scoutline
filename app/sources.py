@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Iterable, Iterator, Protocol
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -63,7 +64,7 @@ class Candidate:
 
 
 class LeadSource(Protocol):
-    def find(self, icp: ICP, limit: int) -> list[Candidate]: ...
+    def find(self, icp: ICP, limit: int) -> Iterable[Candidate]: ...
 
 
 def _matches(icp: ICP, size: int | None, industry: str, title: str) -> bool:
@@ -91,13 +92,15 @@ class SampleSource:
 
 
 class ApolloSource:
-    """Apollo.io people search. Written against Apollo's public API documentation; not yet exercised against the live API
-    (needs a paid key), so treat field names as best-effort and check the first run's output."""
-    URL = "https://api.apollo.io/api/v1/mixed_people/search"
+    """Apollo.io: a people search (free, returns no email addresses), then enrichment to unlock the addresses, which costs one credit
+    per person. Written against Apollo's public API documentation; not yet exercised against the live API (needs a paid key), so
+    check the first run's output."""
+    BASE = "https://api.apollo.io/api/v1"
+    BATCH = 10  # the most people one enrichment call accepts
 
     def __init__(self, settings: Settings, client: httpx.Client | None = None):
         self.key = settings.apollo_key
-        self.client = client
+        self.client = client or httpx.Client(timeout=30)
 
     @staticmethod
     def _range(min_size: int | None, max_size: int | None) -> str | None:
@@ -105,39 +108,53 @@ class ApolloSource:
             return None
         return f"{min_size or 1},{max_size or 100000}"
 
-    def find(self, icp: ICP, limit: int) -> list[Candidate]:
-        if not self.key:
-            raise RuntimeError("APOLLO_API_KEY is not set")
-        body: dict = {"page": 1, "per_page": min(max(limit * 3, 10), 100), "contact_email_status": ["verified"]}
-        if icp.titles:
-            body["person_titles"] = icp.titles
-        rng = self._range(icp.min_size, icp.max_size)
-        if rng:
-            body["organization_num_employees_ranges"] = [rng]
-        if icp.industry:
-            body["q_keywords"] = icp.industry
-        client = self.client or httpx.Client(timeout=30)
-        resp = client.post(self.URL, json=body, headers={"X-Api-Key": self.key, "Content-Type": "application/json",
-                                                         "Cache-Control": "no-cache"})
+    def _post(self, path: str, **kw) -> dict:
+        resp = self.client.post(f"{self.BASE}/{path}", headers={"X-Api-Key": self.key, "Cache-Control": "no-cache"}, **kw)
         if resp.status_code == 401:
             raise RuntimeError("Apollo rejected the API key (401)")
+        if resp.status_code == 403:
+            raise RuntimeError("the Apollo key or plan does not allow this request (403)")
         if resp.status_code == 429:
             raise RuntimeError("Apollo rate limit reached (429)")
         resp.raise_for_status()
-        out: list[Candidate] = []
-        for p in resp.json().get("people", []):
-            org = p.get("organization") or {}
-            email = p.get("email") or ""
-            domain = org.get("primary_domain") or (org.get("website_url") or "").replace("https://", "").replace("http://", "").strip("/")
-            if not email or not domain:
-                continue
-            out.append(Candidate(source="apollo", external_id=str(p.get("id", "")), first_name=p.get("first_name") or "",
-                                 last_name=p.get("last_name") or "", title=p.get("title") or "", email=email,
-                                 company_name=org.get("name") or domain, company_domain=domain,
-                                 company_size=org.get("estimated_num_employees"), industry=org.get("industry") or ""))
-            if len(out) >= limit * 3:
-                break
-        return out
+        return resp.json()
+
+    def find(self, icp: ICP, limit: int) -> Iterable[Candidate]:
+        """Searches now; unlocks addresses in small batches while the caller iterates, so that credits go only to leads that are used."""
+        if not self.key:
+            raise RuntimeError("APOLLO_API_KEY is not set")
+        params: dict = {"page": 1, "per_page": min(max(limit * 3, 10), 100), "contact_email_status[]": ["verified"]}
+        if icp.titles:
+            params["person_titles[]"] = icp.titles
+        rng = self._range(icp.min_size, icp.max_size)
+        if rng:
+            params["organization_num_employees_ranges[]"] = [rng]
+        if icp.industry:
+            params["q_keywords"] = icp.industry
+        people = self._post("mixed_people/api_search", params=params).get("people") or []
+        ids = [str(p["id"]) for p in people if p.get("id") and p.get("has_email") is not False][:limit]
+        return self._unlock(ids, min(max(icp.wanted, 1), self.BATCH))
+
+    def _unlock(self, ids: list[str], batch: int) -> Iterator[Candidate]:
+        for start in range(0, len(ids), batch):
+            data = self._post("people/bulk_match", json={"details": [{"id": i} for i in ids[start:start + batch]]})
+            for p in data.get("matches") or []:
+                c = self._candidate(p) if p else None
+                if c:
+                    yield c
+
+    @staticmethod
+    def _candidate(p: dict) -> Candidate | None:
+        org = p.get("organization") or {}
+        email = p.get("email") or ""
+        website = org.get("website_url") or ""
+        domain = org.get("primary_domain") or (urlsplit(website if "//" in website else "//" + website).hostname or "").removeprefix("www.")
+        if not email or not domain:
+            return None
+        return Candidate(source="apollo", external_id=str(p.get("id", "")), first_name=p.get("first_name") or "",
+                         last_name=p.get("last_name") or "", title=p.get("title") or "", email=email,
+                         company_name=org.get("name") or domain, company_domain=domain,
+                         company_size=org.get("estimated_num_employees"), industry=org.get("industry") or "")
 
 
 def make_source(settings: Settings) -> LeadSource:

@@ -51,13 +51,13 @@ def test_demo_flow_icp_to_queue_to_approval_to_dry_run_send(demo):
     assert d["checks"]["passed"] and d["facts"] and d["claims"] and d["lead"]["company_name"]
     assert set(d["lead"]) == {"id", "first_name", "last_name", "title", "email", "company_name", "company_domain", "company_size", "industry", "source"}
     ok = demo.post(f"/api/drafts/{d['id']}/approve", json={}).json()
-    assert ok["status"] == "approved" and ok["send_status"] == "sent" and ok["mailer"] == "dry-run"
+    assert ok["status"] == "approved" and ok["send_status"] == "dry_run" and ok["mailer"] == "dry-run"
     assert demo.post(f"/api/drafts/{d['id']}/approve", json={}).status_code == 409
     assert demo.post(f"/api/drafts/{queue[1]['id']}/reject", json={"reason": "off topic"}).json()["status"] == "rejected"
     kinds = {e["kind"] for e in demo.get("/api/activity").json()}
     assert {"lead_added", "researched", "drafted", "approved", "dry_run_sent", "rejected"} <= kinds
     stats = demo.get("/api/stats").json()
-    assert stats["review"]["reviewed"] == 2 and stats["drafts"]["sent"] == 1 and stats["per_lead"]["measured"] == 3
+    assert stats["review"]["reviewed"] == 2 and stats["drafts"]["dry_run"] == 1 and stats["per_lead"]["measured"] == 3
 
 
 def test_edit_reruns_the_checker_and_blocks_a_made_up_claim(demo):
@@ -78,10 +78,10 @@ def test_validation_of_icp_input(demo):
 def test_writes_need_the_token_outside_demo_mode(locked):
     assert locked.post("/api/icps", json=ICP).status_code == 401
     assert locked.post("/api/icps", json=ICP, headers={"X-API-Token": "wrong"}).status_code == 401
-    assert locked.get("/api/drafts").status_code == 200  # reads of the queue are open to the UI behind its own network controls
+    assert locked.get("/api/drafts").status_code == 401
     ok = locked.post("/api/icps", json=ICP, headers={"X-API-Token": "s3cret"})
     assert ok.status_code == 200
-    d = locked.get("/api/drafts").json()[0]
+    d = locked.get("/api/drafts", headers={"X-API-Token": "s3cret"}).json()[0]
     for path in ("approve", "reject", "edit"):
         r = locked.post(f"/api/drafts/{d['id']}/{path}", json={"subject": "x", "body": "y"})
         assert r.status_code == 401
@@ -91,9 +91,9 @@ def test_writes_need_the_token_outside_demo_mode(locked):
 
 def test_approving_in_locked_mode_without_credentials_still_cannot_send(locked, db):
     locked.post("/api/icps", json=ICP, headers={"X-API-Token": "s3cret"})
-    d = locked.get("/api/drafts").json()[0]
+    d = locked.get("/api/drafts", headers={"X-API-Token": "s3cret"}).json()[0]
     r = locked.post(f"/api/drafts/{d['id']}/approve", json={}, headers={"X-API-Token": "s3cret"}).json()
-    assert r["mailer"] == "dry-run" and r["send_status"] == "sent"  # no SendGrid key => dry run, nothing delivered
+    assert r["mailer"] == "dry-run" and r["send_status"] == "dry_run"  # no SendGrid key => dry run, nothing delivered
     assert db.one("SELECT provider FROM drafts WHERE id = %s", (d["id"],))["provider"] == "dry-run"
 
 

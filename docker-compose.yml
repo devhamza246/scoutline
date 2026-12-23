@@ -21,6 +21,16 @@ x-app-env: &app-env
   SCOUTLINE_POSTAL_ADDRESS: ${SCOUTLINE_POSTAL_ADDRESS:-}
   SCOUTLINE_DAILY_SEND_CAP: ${SCOUTLINE_DAILY_SEND_CAP:-25}
   SCOUTLINE_MIN_SEND_INTERVAL_S: ${SCOUTLINE_MIN_SEND_INTERVAL_S:-30}
+  SCOUTLINE_PER_DOMAIN_COOLDOWN_DAYS: ${SCOUTLINE_PER_DOMAIN_COOLDOWN_DAYS:-30}
+  SCOUTLINE_SENDGRID_SANDBOX: ${SCOUTLINE_SENDGRID_SANDBOX:-0}
+  SCOUTLINE_MAX_LEADS_PER_ICP: ${SCOUTLINE_MAX_LEADS_PER_ICP:-10}
+  SCOUTLINE_MAX_CSV_LEADS: ${SCOUTLINE_MAX_CSV_LEADS:-50}
+  SCOUTLINE_MAX_COST_PER_LEAD_USD: ${SCOUTLINE_MAX_COST_PER_LEAD_USD:-0.10}
+  SCOUTLINE_RESEARCH_MODEL: ${SCOUTLINE_RESEARCH_MODEL:-claude-sonnet-5-5}
+  SCOUTLINE_DRAFT_MODEL: ${SCOUTLINE_DRAFT_MODEL:-claude-sonnet-5-5}
+  SCOUTLINE_FAST_MODEL: ${SCOUTLINE_FAST_MODEL:-claude-haiku-5-5}
+  SCOUTLINE_FETCH_TIMEOUT_S: ${SCOUTLINE_FETCH_TIMEOUT_S:-8.0}
+  SCOUTLINE_USER_AGENT: ${SCOUTLINE_USER_AGENT:-ScoutlineBot/0.1 (+https://github.com/devhamza246/scoutline)}
 
 services:
   postgres:
@@ -44,7 +54,7 @@ services:
     container_name: scoutline-redis
     image: redis:7-alpine
     restart: unless-stopped
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]  # this is the job queue: refuse new jobs when full, never drop queued ones
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -83,10 +93,11 @@ services:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import os, sys; sys.exit(0 if any(b'celery' in open(f'/proc/{p}/cmdline', 'rb').read() for p in os.listdir('/proc') if p.isdigit() and int(p) != os.getpid()) else 1)"]
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(time.time() - os.path.getmtime('/tmp/scoutline-worker-heartbeat') > 600)"]
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 60s
     networks: [default]
 
   ui:
@@ -98,6 +109,7 @@ services:
     environment:
       SCOUTLINE_API_URL: http://scoutline-api:8000  # unique name: plain "api" also exists on the shared ingress network
       SCOUTLINE_API_TOKEN: ${SCOUTLINE_API_TOKEN:-}
+      SCOUTLINE_SECRET: ${SCOUTLINE_SECRET:?set SCOUTLINE_SECRET in .env}  # signs the visitor's address for the per-visitor limits
     depends_on:
       api:
         condition: service_healthy

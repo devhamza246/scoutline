@@ -6,8 +6,10 @@ them harmless and they are rate limited per IP.
 from __future__ import annotations
 
 import collections
+import hashlib
 import hmac
 import html
+import logging
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -21,10 +23,10 @@ from . import __version__, review
 from .config import Settings
 from .db import DB
 from .mailer import make_mailer
-from .csv_import import CsvError, MAX_CHARS, parse_csv
-from .pipeline import create_icp, store_candidates
+from .csv_import import CsvError, MAX_CHARS, domain_of, parse_csv
+from .pipeline import create_icp, retry_lead, store_candidates
 from .sending import drain, send_draft, suppress, verify_token
-from .sources import ICP
+from .sources import EMAIL_RE, ICP
 
 
 class IcpIn(BaseModel):
@@ -44,7 +46,10 @@ class CsvImportIn(BaseModel):
 
 
 class ApproveIn(BaseModel):
+    """`subject` and `body` are the text on the reviewer's screen: it is saved and approved in one step."""
     override: bool = False
+    subject: str | None = Field(default=None, max_length=200)
+    body: str | None = Field(default=None, max_length=4000)
 
 
 class RejectIn(BaseModel):
@@ -87,12 +92,18 @@ def client_ip(request: Request) -> str:
     return request.headers.get("cf-connecting-ip") or request.headers.get("x-real-ip") or (request.client.host if request.client else "?")
 
 
+def _same(a: str, b: str) -> bool:
+    return hmac.compare_digest(a.encode(), b.encode())  # bytes: compare_digest refuses non-ASCII text
+
+
 def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], None] | None = None,
                enqueue_lead: Callable[[int], None] | None = None) -> FastAPI:
     s = settings or Settings()
     db = DB(s.database_url)
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if not s.demo_mode and not s.api_token:
+            raise RuntimeError("SCOUTLINE_API_TOKEN must be set when SCOUTLINE_DEMO_MODE is off: lead data would be public without it")
         db.init()
         yield
 
@@ -114,13 +125,27 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
             from .tasks import process_lead_task
             process_lead_task.delay(lead_id)
 
+    def visitor(request: Request) -> str:
+        """Who a rate limit applies to. The UI calls from one address for everyone, so it names the visitor and signs the name."""
+        name, sig = request.headers.get("x-visitor", ""), request.headers.get("x-visitor-sig", "")
+        if name and _same(sig, hmac.new(s.secret.encode(), f"visitor:{name}".encode(), hashlib.sha256).hexdigest()):
+            return name
+        return client_ip(request)
+
+    def require_token(x_api_token: str | None = Header(default=None)) -> None:
+        if not s.api_token or not x_api_token or not _same(x_api_token, s.api_token):
+            raise HTTPException(401, "a valid X-API-Token header is required")
+
+    def require_read(x_api_token: str | None = Header(default=None)) -> None:
+        if not s.demo_mode:  # the sandbox holds only fictional leads; anything else is personal data
+            require_token(x_api_token)
+
     def require_write(request: Request, x_api_token: str | None = Header(default=None)) -> None:
         if s.demo_mode:
-            if not limiter.allow("w:" + client_ip(request), 60):
+            if not limiter.allow("w:" + visitor(request), 60):
                 raise HTTPException(429, "rate limit")
             return
-        if not s.api_token or not x_api_token or not hmac.compare_digest(x_api_token, s.api_token):
-            raise HTTPException(401, "a valid X-API-Token header is required")
+        require_token(x_api_token)
 
     @app.get("/healthz")
     def healthz() -> dict:
@@ -140,7 +165,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
 
     @app.post("/api/icps", dependencies=[Depends(require_write)])
     def new_icp(body: IcpIn, request: Request) -> dict:
-        if s.demo_mode and not limiter.allow("icp:" + client_ip(request), 6, 3600):
+        if s.demo_mode and not limiter.allow("icp:" + visitor(request), 6, 3600):
             raise HTTPException(429, "the demo allows 6 searches per hour per visitor")
         titles = [t.strip() for t in body.titles if t.strip()]
         icp_id = create_icp(db, ICP(name=body.name, industry=body.industry, min_size=body.min_size, max_size=body.max_size,
@@ -170,7 +195,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
                 "not_imported_over_cap": more, "cap": cap,
                 "rows_in_file": parsed.total_rows, "file_truncated": parsed.truncated}
 
-    @app.get("/api/icps/{icp_id}")
+    @app.get("/api/icps/{icp_id}", dependencies=[Depends(require_read)])
     def get_icp(icp_id: int) -> dict:
         icp = db.one("SELECT * FROM icps WHERE id = %s", (icp_id,))
         if icp is None:
@@ -178,19 +203,22 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         counts = {r["status"]: r["n"] for r in db.all("SELECT status, COUNT(*) AS n FROM leads WHERE icp_id = %s GROUP BY status", (icp_id,))}
         return {**icp, "lead_counts": counts}
 
-    @app.get("/api/leads")
-    def leads(icp_id: int | None = None, limit: int = 100) -> list[dict]:
+    @app.get("/api/leads", dependencies=[Depends(require_read)])
+    def leads(icp_id: int | None = None, status: str | None = None, limit: int = 100) -> list[dict]:
         sql = ("SELECT l.id, l.icp_id, l.first_name, l.last_name, l.title, l.email, l.company_name, l.company_domain, l.company_size, l.industry, "
-               "l.status, l.error, l.total_ms, l.cost_usd, l.source FROM leads l ")
+               "l.status, l.error, l.total_ms, l.cost_usd, l.source FROM leads l WHERE TRUE ")
         params: list = []
         if icp_id is not None:
-            sql += "WHERE l.icp_id = %s "
+            sql += "AND l.icp_id = %s "
             params.append(icp_id)
+        if status:
+            sql += "AND l.status = %s "
+            params.append(status)
         sql += "ORDER BY l.id DESC LIMIT %s"
         params.append(min(max(limit, 1), 500))
         return db.all(sql, params)
 
-    @app.get("/api/drafts")
+    @app.get("/api/drafts", dependencies=[Depends(require_read)])
     def drafts(status: str | None = "pending", icp_id: int | None = None, limit: int = 100) -> list[dict]:
         sql = ("SELECT d.id, d.lead_id, d.subject, d.body, d.claims, d.checks, d.status, d.edited, d.reject_reason, d.created_at, d.sent_at, d.provider, "
                "d.error, row_to_json(l.*) AS lead, b.facts, b.tool_calls FROM drafts d JOIN leads l ON l.id = d.lead_id "
@@ -212,7 +240,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
     @app.post("/api/drafts/{draft_id}/approve", dependencies=[Depends(require_write)])
     def approve(draft_id: int, body: ApproveIn) -> dict:
         try:
-            out = review.approve(db, draft_id, body.override)
+            out = review.approve(db, draft_id, body.override, body.subject, body.body)
         except review.ReviewError as exc:
             raise HTTPException(409, str(exc)) from exc
         mailer = make_mailer(s)
@@ -231,6 +259,20 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         except review.ReviewError as exc:
             raise HTTPException(409, str(exc)) from exc
 
+    @app.post("/api/drafts/{draft_id}/retry", dependencies=[Depends(require_write)])
+    def retry_draft(draft_id: int) -> dict:
+        try:
+            return review.retry(db, draft_id)
+        except review.ReviewError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
+    @app.post("/api/leads/{lead_id}/retry", dependencies=[Depends(require_write)])
+    def retry_one_lead(lead_id: int) -> dict:
+        if not retry_lead(db, lead_id):
+            raise HTTPException(409, "only failed or skipped leads can be retried")
+        enqueue_one(lead_id)
+        return {"id": lead_id, "status": "new"}
+
     @app.post("/api/drafts/{draft_id}/edit", dependencies=[Depends(require_write)])
     def edit(draft_id: int, body: EditIn) -> dict:
         try:
@@ -238,7 +280,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         except review.ReviewError as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.get("/api/activity")
+    @app.get("/api/activity", dependencies=[Depends(require_read)])
     def activity(limit: int = 100, lead_id: int | None = None) -> list[dict]:
         sql = "SELECT e.id, e.at, e.kind, e.lead_id, e.draft_id, e.detail, l.company_name FROM events e LEFT JOIN leads l ON l.id = e.lead_id "
         params: list = []
@@ -249,20 +291,24 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         params.append(min(max(limit, 1), 500))
         return db.all(sql, params)
 
-    @app.get("/api/stats")
+    @app.get("/api/stats", dependencies=[Depends(require_read)])
     def stats() -> dict:
         return review.stats(db)
 
     @app.post("/api/suppressions", dependencies=[Depends(require_write)])
     def add_suppression(body: SuppressIn) -> dict:
-        if not body.email and not body.domain:
+        email, given = (body.email or "").strip(), (body.domain or "").strip()
+        if not email and not given:
             raise HTTPException(422, "give an email or a domain")
-        if body.email:
-            suppress(db, body.email, body.reason)
-        if body.domain:
-            row = db.insert("INSERT INTO suppressions (domain, reason) VALUES (lower(%s), %s) ON CONFLICT DO NOTHING RETURNING id", (body.domain, body.reason))
-            if row:
-                db.event("suppressed", domain=body.domain, reason=body.reason)
+        if email and not EMAIL_RE.match(email):
+            raise HTTPException(422, "that is not a valid email address")
+        domain = domain_of(given.lstrip("@"))
+        if given and not domain:
+            raise HTTPException(422, "that is not a valid domain")
+        if email:
+            suppress(db, body.reason, email=email)
+        if domain:
+            suppress(db, body.reason, domain=domain)
         return {"ok": True}
 
     @app.post("/api/drain", dependencies=[Depends(require_write)])
@@ -273,7 +319,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
     def demo_reset(request: Request) -> dict:
         if not s.demo_mode:
             raise HTTPException(404, "only available in demo mode")
-        if not limiter.allow("reset:" + client_ip(request), 3, 3600):
+        if not limiter.allow("reset:" + visitor(request), 3, 3600):
             raise HTTPException(429, "rate limit")
         db.run("TRUNCATE events, drafts, briefs, leads, icps, suppressions RESTART IDENTITY CASCADE")
         return {"ok": True}
@@ -298,13 +344,13 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         email = verify_token(s, token)
         if not email:
             raise HTTPException(400, "invalid opt-out link")
-        suppress(db, email, "opted out")
-        db.run("UPDATE drafts SET status = 'suppressed', error = 'opted out' WHERE status IN ('pending', 'approved') "
-               "AND lead_id IN (SELECT id FROM leads WHERE lower(email) = lower(%s))", (email,))
+        suppress(db, "opted out", email=email)
         return _page(f"Done. {email} will not receive any more email from us.")
 
     return app
 
 
 def get_app() -> FastAPI:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     return create_app()

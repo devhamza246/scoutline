@@ -1,8 +1,8 @@
 """Web access for the research agent: a hardened fetcher (SSRF guard, robots.txt, size/time limits), a news search, and an
 offline sample web. The agent never sees a raw HTTP client; it only gets `Web.fetch` and `Web.news`.
 
-Residual risk, stated plainly: addresses are validated before each request and after every redirect, but a DNS answer
-could change between validation and connection (DNS rebinding). Run the worker with no route to internal networks.
+Addresses are validated before each request and after every redirect, and the connection goes to the validated address itself, so a
+DNS answer that changes in between (DNS rebinding) has no effect.
 """
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ from .config import Settings
 MAX_BYTES = 1_500_000
 MAX_REDIRECTS = 3
 TEXT_LIMIT = 9000
+MAX_SECONDS = 30  # for one page, all redirects included; the per-read timeout alone lets a slow drip run for hours
+ROBOTS_TTL_S = 3600
 
 
 class FetchError(Exception):
@@ -86,8 +88,8 @@ def _ip_ok(ip: str) -> bool:
         return False
 
 
-def check_url(url: str) -> str:
-    """Return the lower-cased host if the URL is fetchable by policy, else raise FetchError."""
+def check_url(url: str) -> list[str]:
+    """Return the addresses to connect to if the URL is fetchable by policy, else raise FetchError."""
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https"):
         raise FetchError("only http and https URLs can be fetched")
@@ -102,62 +104,80 @@ def check_url(url: str) -> str:
         raise FetchError(f"the host could not be resolved ({host})") from exc
     if not infos or not all(_ip_ok(i[4][0]) for i in infos):
         raise FetchError("the host resolves to a non-public address, which is not allowed")
-    return host
+    return list(dict.fromkeys(i[4][0] for i in infos))
 
 
 class LiveWeb:
-    def __init__(self, settings: Settings):
-        self.s = settings
-        self._robots: dict[str, robotparser.RobotFileParser | None] = {}
+    def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
+        self.s, self._transport = settings, transport
+        self._robots: dict[str, tuple[float, robotparser.RobotFileParser | None]] = {}
         self._last_hit: dict[str, float] = {}
 
-    def _get(self, url: str) -> httpx.Response:
-        headers = {"User-Agent": self.s.user_agent, "Accept": "text/html,application/xhtml+xml,text/plain,application/xml;q=0.9"}
+    def _get(self, url: str, robots: bool = False) -> httpx.Response:
+        """GET with redirects. With `robots`, every URL on the way must be allowed by its own site's robots.txt."""
+        deadline = time.monotonic() + MAX_SECONDS
         for _ in range(MAX_REDIRECTS + 1):
-            check_url(url)
+            addresses = check_url(url)
+            if robots and not self._allowed_by_robots(url):
+                raise FetchError("robots.txt disallows fetching this page")
             host = urlsplit(url).hostname or ""
-            wait = 1.0 - (time.monotonic() - self._last_hit.get(host, 0.0))
+            wait = 1.0 - (time.monotonic() - self._last_hit.get(host, float("-inf")))
             if wait > 0:
                 time.sleep(wait)  # at most one request per second per host
             self._last_hit[host] = time.monotonic()
-            with httpx.Client(timeout=self.s.fetch_timeout_s, follow_redirects=False, headers=headers) as client:
-                with client.stream("GET", url) as resp:
-                    if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
-                        url = urljoin(url, resp.headers["location"])
-                        continue
-                    chunks, size = [], 0
-                    for chunk in resp.iter_bytes():
-                        size += len(chunk)
-                        if size > MAX_BYTES:
-                            raise FetchError("the page is too large")
-                        chunks.append(chunk)
-                    resp._content = b"".join(chunks)  # noqa: SLF001 (httpx has no public setter)
-                    resp.extensions["final_url"] = url
-                    return resp
+            resp = self._request(url, host, addresses, deadline)
+            if resp.status_code in (301, 302, 303, 307, 308) and resp.headers.get("location"):
+                url = urljoin(url, resp.headers["location"])
+                continue
+            resp.extensions["final_url"] = url
+            return resp
         raise FetchError("too many redirects")
 
+    def _request(self, url: str, host: str, addresses: list[str], deadline: float) -> httpx.Response:
+        """One request, sent to an address that `check_url` approved. The name is still used for the Host header and the certificate."""
+        headers = {"User-Agent": self.s.user_agent, "Accept": "text/html,application/xhtml+xml,text/plain,application/xml;q=0.9",
+                   "Host": urlsplit(url).netloc}
+        with httpx.Client(timeout=self.s.fetch_timeout_s, follow_redirects=False, headers=headers, transport=self._transport) as client:
+            for n, ip in enumerate(addresses, 1):
+                try:
+                    with client.stream("GET", httpx.URL(url).copy_with(host=ip), extensions={"sni_hostname": host}) as resp:
+                        chunks, size = [], 0
+                        for chunk in resp.iter_bytes():
+                            size += len(chunk)
+                            if size > MAX_BYTES:
+                                raise FetchError("the page is too large")
+                            if time.monotonic() > deadline:
+                                raise FetchError("the page took too long")
+                            chunks.append(chunk)
+                        resp._content = b"".join(chunks)  # noqa: SLF001 (httpx has no public setter)
+                        return resp
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    if n == len(addresses) or time.monotonic() > deadline:
+                        raise
+        raise FetchError("the host has no usable address")
+
     def _allowed_by_robots(self, url: str) -> bool:
+        """A site without a robots.txt (4xx) allows everything; one that cannot be read right now allows nothing (RFC 9309)."""
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc}"
-        if origin not in self._robots:
-            rp = robotparser.RobotFileParser()
+        read_at, rp = self._robots.get(origin, (float("-inf"), None))
+        if time.monotonic() - read_at > ROBOTS_TTL_S:
             try:
                 r = self._get(origin + "/robots.txt")
-                if r.status_code == 200 and "text" in r.headers.get("content-type", "text"):
-                    rp.parse(r.text.splitlines())
-                    self._robots[origin] = rp
-                else:
-                    self._robots[origin] = None  # no usable robots.txt: allowed
-            except (FetchError, httpx.HTTPError):
-                self._robots[origin] = None
-        rp = self._robots[origin]
-        return True if rp is None else rp.can_fetch(self.s.user_agent, url)
+            except (FetchError, httpx.HTTPError) as exc:
+                raise FetchError(f"robots.txt could not be read ({exc.__class__.__name__}), so the page was not fetched") from exc
+            if r.status_code >= 500:
+                raise FetchError(f"robots.txt could not be read (the server returned {r.status_code}), so the page was not fetched")
+            rp = None
+            if r.status_code == 200 and "text" in r.headers.get("content-type", "text"):
+                rp = robotparser.RobotFileParser()
+                rp.parse(r.text.splitlines())
+            self._robots[origin] = (time.monotonic(), rp)
+        return rp is None or rp.can_fetch(self.s.user_agent, url)
 
     def fetch(self, url: str) -> Page:
-        if not self._allowed_by_robots(url):
-            raise FetchError("robots.txt disallows fetching this page")
         try:
-            resp = self._get(url)
+            resp = self._get(url, robots=True)
         except httpx.HTTPError as exc:
             raise FetchError(f"request failed: {exc.__class__.__name__}") from exc
         if resp.status_code >= 400:

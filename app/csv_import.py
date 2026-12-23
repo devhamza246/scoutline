@@ -15,6 +15,8 @@ from .sources import Candidate, FREE_MAIL
 
 MAX_ROWS = 200
 MAX_CHARS = 1_000_000
+MAX_CELL = 500
+csv.field_size_limit(MAX_CHARS)  # an oversized cell is rejected with its row below, not by an exception for the whole file
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9\-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
 
 # normalised header (lower-case, letters and digits only) -> field
@@ -51,13 +53,16 @@ def _norm(header: str) -> str:
     return re.sub(r"[^a-z0-9]", "", header.lower())
 
 
-def _domain_of(value: str) -> str:
+def domain_of(value: str) -> str:
     v = (value or "").strip().lower()
     if not v:
         return ""
     if "://" not in v:
         v = "https://" + v
-    host = (urlsplit(v).hostname or "").removeprefix("www.")
+    try:
+        host = (urlsplit(v).hostname or "").removeprefix("www.")
+    except ValueError:  # e.g. an unclosed [ in the address
+        return ""
     return host if DOMAIN_RE.match(host) else ""
 
 
@@ -115,8 +120,11 @@ def parse_csv(text: str, max_rows: int = MAX_ROWS) -> ParseResult:
         if len(result.candidates) + len(result.rejected) >= max_rows:
             result.truncated = True
             continue
-        email = cell(row, "email").lower()
+        email = cell(row, "email").lower()[:MAX_CELL]
         reject = lambda why: result.rejected.append({"row": line_no, "email": email, "reason": why})  # noqa: E731
+        if any(len(cell(row, f)) > MAX_CELL for f in columns):
+            reject(f"a value is too long (over {MAX_CELL} characters)")
+            continue
         if not email:
             reject("no email address")
             continue
@@ -127,7 +135,7 @@ def parse_csv(text: str, max_rows: int = MAX_ROWS) -> ParseResult:
         first, last = cell(row, "first_name"), cell(row, "last_name")
         if not first and not last and cell(row, "full_name"):
             first, _, last = cell(row, "full_name").partition(" ")
-        domain = _domain_of(cell(row, "company_domain"))
+        domain = domain_of(cell(row, "company_domain"))
         email_domain = email.rsplit("@", 1)[-1] if "@" in email else ""
         if not domain and email_domain and email_domain not in FREE_MAIL:
             domain = email_domain  # a work address names the company's domain

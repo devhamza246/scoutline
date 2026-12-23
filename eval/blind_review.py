@@ -85,11 +85,11 @@ def score(reviews: Path, key_path: Path) -> dict:
 
 def judge(db: DB, settings: Settings, n: int) -> list[dict]:
     from app.llm import AnthropicLLM, parse_json_object
-    llm = AnthropicLLM(Settings(**{**settings.__dict__, "research_model": "claude-sonnet-5-5"}))
+    llm = AnthropicLLM(Settings(**{**settings.__dict__, "fast_model": "claude-sonnet-5-5"}))
     out = []
     for r in db.all("SELECT d.id, d.subject, d.body, b.facts FROM drafts d LEFT JOIN briefs b ON b.lead_id = d.lead_id ORDER BY d.id DESC LIMIT %s", (n,)):
         brief = "\n".join(f"- {f['statement']}" for f in (r["facts"] or []))
-        resp = llm.chat("fast", RUBRIC, [{"role": "user", "content": f"<brief>\n{brief}\n</brief>\n<draft>\nSubject: {r['subject']}\n\n{r['body']}\n</draft>"}], None, 300)
+        resp = llm.chat("fast", RUBRIC, [{"role": "user", "content": f"<brief>\n{brief}\n</brief>\n<draft>\nSubject: {r['subject']}\n\n{r['body']}\n</draft>"}], None, 3000)
         out.append({"draft_id": r["id"], **parse_json_object(resp.text)})
     return out
 

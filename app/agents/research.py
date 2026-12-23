@@ -16,8 +16,10 @@ from urllib.parse import urlsplit
 
 from ..llm import LLM, Response
 from ..web import FetchError, NewsItem, Web, normalize
+from .verify import unsupported
 
 MAX_STEPS = 8
+MAX_TOKENS = 6000  # the model's thinking counts towards this
 MAX_FACTS = 6
 MIN_FACTS = 2
 NUM_RE = re.compile(r"\d[\d,.\-]*")
@@ -85,6 +87,8 @@ class ResearchSession:
             page = self.web.fetch(url)
         except FetchError as exc:
             return f"Could not fetch: {exc}", True
+        if url not in self.news_urls and not _same_site(page.url, self.domain):
+            return f"Not used: {url} redirects to another site ({urlsplit(page.url).hostname}), so it says nothing certain about this company.", True
         self.brief.pages[page.url] = page.text
         if page.url != url:
             self.brief.pages[url] = page.text
@@ -140,7 +144,7 @@ def research(lead: dict, llm: LLM, web: Web, max_steps: int = MAX_STEPS) -> Brie
               "Research this company now.")
     messages: list[dict] = [{"role": "user", "content": prompt}]
     for _ in range(max_steps):
-        resp: Response = llm.chat("research", SYSTEM, messages, TOOLS, max_tokens=1200)
+        resp: Response = llm.chat("research", SYSTEM, messages, TOOLS, max_tokens=MAX_TOKENS)
         messages.append({"role": "assistant", "content": resp.content})
         uses = resp.tool_uses
         if not uses:
@@ -152,6 +156,10 @@ def research(lead: dict, llm: LLM, web: Web, max_steps: int = MAX_STEPS) -> Brie
         messages.append({"role": "user", "content": results})
         if len(session.brief.facts) >= MAX_FACTS:
             break
+    wrong = unsupported([{"id": f["id"], "statement": f["statement"], "evidence": f["quote"]} for f in session.brief.facts], llm)
+    for f in [f for f in session.brief.facts if f["id"] in wrong]:
+        session.brief.facts.remove(f)
+        session.brief.notes.append(f"dropped a fact not supported by its quote: {f['statement'][:100]} ({wrong[f['id']]})")
     if len(session.brief.facts) < MIN_FACTS:
         session.brief.notes.append(f"only {len(session.brief.facts)} verifiable fact(s) found")
     return session.brief

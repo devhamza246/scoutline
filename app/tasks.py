@@ -1,20 +1,27 @@
 """Celery tasks: sourcing an ICP, researching a lead, and draining the approved-send queue with rate limits."""
 from __future__ import annotations
 
+import logging
 import os
+from pathlib import Path
 
 from celery import Celery
+from celery.signals import worker_ready
 
 from .config import Settings
 from .db import DB
 from .mailer import make_mailer
-from .pipeline import process_lead, source_leads
+from .pipeline import process_lead, recover_stuck, source_leads
 from .runtime import runtime
 from .sending import drain
 
+log = logging.getLogger(__name__)
+HEARTBEAT = Path("/tmp/scoutline-worker-heartbeat")  # the container health check looks at its age
 settings = Settings()
 celery_app = Celery("scoutline", broker=settings.redis_url, backend=None)
-_beat = {"drain-send-queue": {"task": "scoutline.drain_sends", "schedule": 60.0}}
+_beat = {"drain-send-queue": {"task": "scoutline.drain_sends", "schedule": 60.0},
+         "recover-stuck": {"task": "scoutline.recover_stuck", "schedule": 300.0},
+         "heartbeat": {"task": "scoutline.heartbeat", "schedule": 60.0}}
 if settings.demo_mode:  # the public sandbox is wiped on a schedule, like the other demos
     _beat["reset-demo"] = {"task": "scoutline.reset_demo", "schedule": 6 * 3600.0}
 celery_app.conf.update(
@@ -63,6 +70,29 @@ def send_now(draft_id: int) -> str:
     from .sending import send_draft
     s = Settings()
     return send_draft(_db(), s, draft_id, make_mailer(s))[0]
+
+
+@celery_app.task(name="scoutline.recover_stuck")
+def recover_stuck_task() -> dict:
+    out = recover_stuck(_db())
+    for lead_id in out["leads"]:
+        process_lead_task.delay(lead_id)
+    for icp_id in out["icps"]:
+        run_icp.delay(icp_id)
+    if any(out.values()):
+        log.warning("recovered stuck work: %s", out)
+    return out
+
+
+@celery_app.task(name="scoutline.heartbeat")
+def heartbeat() -> None:
+    """Runs through the broker and a worker process, so a fresh file proves that beat, Redis and the worker all work."""
+    HEARTBEAT.touch()
+
+
+@worker_ready.connect
+def _first_heartbeat(**_kw) -> None:
+    HEARTBEAT.touch()
 
 
 @celery_app.task(name="scoutline.reset_demo")

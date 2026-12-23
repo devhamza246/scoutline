@@ -287,7 +287,7 @@ def pipeline_html(icp: dict) -> str:
     elif live:
         note = f"Reading each company's page, drafting and checking the email: {processed} of {total} leads processed."
     else:
-        note = f"Done: {processed} of {total} leads processed" + (f", {failed} failed." if failed else ".") + " Drafts are in the approval queue."
+        note = "No matching companies found. Try a wider size range, other job titles or another industry." if not total else f"Done: {processed} of {total} leads processed" + (f", {failed} failed." if failed else ".") + " Drafts are in the approval queue."
     cls = "pl" + (" is-live" if live else "") + (" is-failed" if stages[0][1] == "failed" else "")
     return (f'<div class="{cls}" role="status" aria-live="polite"><ol class="pl-steps">{steps}</ol>'
             f'<div class="pl-bar" aria-hidden="true"><i style="--p:{pipeline_progress(icp):.2f}"></i></div>'

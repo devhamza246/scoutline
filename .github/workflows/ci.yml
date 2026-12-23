@@ -31,13 +31,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e ".[ui,dev]" "git+https://github.com/devhamza246/gauge.git"
+      - run: pip install -e ".[ui,dev]" -c constraints.txt
+      - run: pip install "git+https://github.com/devhamza246/gauge.git"
       - run: pytest -q
 
   # The image builds and passes the Trivy CRITICAL gate; on main it is pushed to GHCR by commit SHA and the
   # server pulls exactly that tag (scripts/deploy-server.sh) instead of rebuilding.
   image:
     name: Image (build, Trivy scan, push)
+    needs: [tests, eval-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -107,7 +109,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -e .
+      - run: pip install -e . -c constraints.txt
       - uses: devhamza246/gauge@main
         with:
           config: eval/gauge.yml
