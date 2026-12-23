@@ -5,6 +5,7 @@ import json
 
 from ..llm import LLM, LLMError, parse_json_object
 
+MAX_TOKENS = 6000  # the model's thinking counts towards this, not only the email
 SYSTEM = """You write one short, honest, personalised cold email from a sender to a business contact.
 
 Hard rules:
@@ -27,7 +28,7 @@ def build_prompt(lead: dict, facts: list[dict], offer: str, sender_name: str) ->
 
 def draft(lead: dict, facts: list[dict], offer: str, sender_name: str, llm: LLM) -> dict:
     """Return {"subject", "body", "claims"}; raises LLMError if the reply is unusable."""
-    resp = llm.chat("draft", SYSTEM, [{"role": "user", "content": build_prompt(lead, facts, offer, sender_name)}], None, max_tokens=700)
+    resp = llm.chat("draft", SYSTEM, [{"role": "user", "content": build_prompt(lead, facts, offer, sender_name)}], None, max_tokens=MAX_TOKENS)
     data = parse_json_object(resp.text)
     subject, body = str(data.get("subject", "")).strip(), str(data.get("body", "")).strip()
     if not subject or not body:

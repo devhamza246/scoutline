@@ -176,14 +176,14 @@ def test_a_pending_draft_cannot_be_sent(db, settings):
 def test_approved_draft_is_sent_once_with_optout_address_and_headers(db, settings):
     d = approved_draft(db, settings)
     mailer = DryRunMailer()
-    assert send_draft(db, settings, d["id"], mailer)[0] == "sent"
+    assert send_draft(db, settings, d["id"], mailer)[0] == "dry_run"
     assert send_draft(db, settings, d["id"], mailer)[0] in ("skipped", "suppressed")  # no double send
     assert len(mailer.outbox) == 1
     msg = mailer.outbox[0]
     assert "opt out here: https://scoutline.test/u/" in msg.text and "postal address not configured" in msg.text
     assert msg.headers["List-Unsubscribe"].startswith("<https://scoutline.test/u/") and msg.headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
     row = db.one("SELECT status, provider, sent_at FROM drafts WHERE id = %s", (d["id"],))
-    assert row["status"] == "sent" and row["provider"] == "dry-run" and row["sent_at"]
+    assert row["status"] == "dry_run" and row["provider"] == "dry-run" and row["sent_at"]
     assert db.one("SELECT COUNT(*) AS n FROM events WHERE kind = 'dry_run_sent'")["n"] == 1
 
 
@@ -200,7 +200,8 @@ def test_optout_tokens_are_signed(settings):
 def test_suppressed_recipient_is_never_emailed(db, settings):
     d = approved_draft(db, settings)
     lead = db.one("SELECT email FROM leads")
-    suppress(db, lead["email"], "opted out")
+    suppress(db, "opted out", email=lead["email"])
+    db.run("UPDATE drafts SET status = 'approved'")  # even if a draft slipped through
     mailer = DryRunMailer()
     status, detail = send_draft(db, settings, d["id"], mailer)
     assert status == "suppressed" and "suppressed" in detail and mailer.outbox == []
@@ -252,7 +253,7 @@ def test_reserved_test_domains_cannot_be_delivered_for_real(db, settings):
 
 
 def test_real_sending_needs_every_credential(settings):
-    s = Settings(sending_enabled=True, sendgrid_key="k", from_email="a@b.com", from_name="A", postal_address="1 Main St", api_token="t", secret="real-secret")
+    s = Settings(sending_enabled=True, sendgrid_key="k", from_email="a@b.com", from_name="A", postal_address="1 Main St", api_token="t", secret="r" * 32, public_url="https://scoutline.acme.com")
     assert s.can_send_for_real and s.sending_blockers() == []
     for missing in ("sendgrid_key", "from_email", "from_name", "postal_address", "api_token"):
         broken = Settings(**{**s.__dict__, missing: ""})

@@ -7,9 +7,9 @@ import time
 
 from gauge import record_call
 
-from app.agents import checker
 from app.agents.draft import draft
 from app.agents.research import research
+from app.agents.verify import check_draft
 from app.demo_llm import DemoLLM
 from app.web import SampleWeb
 
@@ -24,7 +24,7 @@ def run(lead: dict) -> dict:
     if len(brief.facts) >= 2:
         d = draft(lead, brief.facts, OFFER, "Alex", _llm)
         out.update(d)
-        out["checks"] = checker.check(d["subject"], d["body"], d["claims"], brief.facts, lead, OFFER)
+        out["checks"] = check_draft(d, brief.facts, lead, OFFER, _llm)
     record_call(model="demo-rules", prompt=lead["company_name"], output=out.get("body", ""), input_tokens=0, output_tokens=0,
                 latency_ms=(time.perf_counter() - t0) * 1000)
     return out

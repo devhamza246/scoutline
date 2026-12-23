@@ -119,14 +119,27 @@ def _draft(prompt: str) -> str:
     return json.dumps({"subject": f"Quick question for {company}", "body": body, "claims": claims})
 
 
+def _verify(prompt: str) -> str:
+    """Word overlap: supported if nearly every longer word of the statement occurs in the evidence."""
+    items = json.loads(prompt.split("<items>\n", 1)[1].rsplit("\n</items>", 1)[0])
+    verdicts = []
+    for it in items:
+        words = {w for w in re.findall(r"[a-z0-9]+", it["statement"].lower()) if len(w) > 3} - {"that", "also", "noticed"}
+        known = set(re.findall(r"[a-z0-9]+", it["evidence"].lower()))
+        verdicts.append({"id": it["id"], "supported": len(words & known) >= 0.8 * len(words)})
+    return json.dumps({"verdicts": verdicts})
+
+
 class DemoLLM:
     def chat(self, role: str, system: str, messages: list[dict], tools: list[dict] | None = None, max_tokens: int = 1500) -> Response:
         if role == "research":
             content = _research_step(messages)
         elif role == "draft":
             content = [{"type": "text", "text": _draft(_blocks(messages[0]["content"])[0]["text"])}]
+        elif role == "verify":
+            content = [{"type": "text", "text": _verify(_blocks(messages[0]["content"])[0]["text"])}]
         else:
-            content = [{"type": "text", "text": json.dumps({"flags": []})}]
+            content = [{"type": "text", "text": "{}"}]
         tokens = len(json.dumps(messages, default=str)) // 4
         return Response(content, "demo-rules", tokens, len(json.dumps(content)) // 4, 0.0, 0.0,
                         stop_reason="tool_use" if any(b.get("type") == "tool_use" for b in content) else "end_turn")

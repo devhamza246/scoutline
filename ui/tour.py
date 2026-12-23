@@ -197,9 +197,8 @@ def build_script(tour_id: str, steps: list[dict], nonce: int = 0, ready: str | N
 def run_tour(tour_id: str, steps: list[dict], ready: str | None = None) -> None:
     """Inject the tour. Call once per script run, after the widgets it points at have been drawn."""
     import streamlit as st
-    import streamlit.components.v1 as components
 
-    components.html(build_script(tour_id, steps, st.session_state.get("tour_nonce", 0), ready), height=0)
+    st.iframe(build_script(tour_id, steps, st.session_state.get("tour_nonce", 0), ready), height=1)
 
 
 def tour_button(label: str = "Take the tour") -> None:

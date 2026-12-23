@@ -1,13 +1,17 @@
 """PostgreSQL schema and a tiny query helper. The events table is the CRM activity log: every state change is recorded."""
 from __future__ import annotations
 
+import atexit
 import json
+import os
+import threading
 from contextlib import contextmanager
 from typing import Any, Iterator
 
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from psycopg_pool import ConnectionPool
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS icps (
@@ -65,7 +69,7 @@ CREATE TABLE IF NOT EXISTS drafts (
     body                TEXT NOT NULL,
     claims              JSONB NOT NULL DEFAULT '[]',   -- [{sentence, fact_ids}]
     checks              JSONB NOT NULL DEFAULT '{}',   -- {passed, flags:[{code, severity, message}]}
-    status              TEXT NOT NULL DEFAULT 'pending',  -- pending | approved | rejected | sending | sent | failed | suppressed
+    status              TEXT NOT NULL DEFAULT 'pending',  -- pending | approved | rejected | sending | sent | dry_run | failed | suppressed
     edited              BOOLEAN NOT NULL DEFAULT FALSE,
     original_subject    TEXT,
     original_body       TEXT,
@@ -101,45 +105,85 @@ CREATE UNIQUE INDEX IF NOT EXISTS suppressions_domain_uq ON suppressions (lower(
 """
 
 
+# One small pool per database and process: Celery forks its workers, and a connection must never be shared across a fork.
+_pools: dict[tuple[int, str], ConnectionPool] = {}
+_pools_lock = threading.Lock()
+os.register_at_fork(after_in_child=lambda: globals().update(_pools_lock=threading.Lock()))
+
+
+def _pool(url: str) -> ConnectionPool:
+    key = (os.getpid(), url)
+    with _pools_lock:
+        if key not in _pools:
+            _pools[key] = ConnectionPool(url, min_size=1, max_size=10, open=True, kwargs={"row_factory": dict_row},
+                                         check=ConnectionPool.check_connection)
+        return _pools[key]
+
+
+@atexit.register
+def _close_pools() -> None:
+    for (pid, _url), pool in list(_pools.items()):
+        if pid == os.getpid():
+            pool.close()
+
+
+class Tx:
+    """Queries on one connection. Everything done through it is committed together, or not at all."""
+
+    def __init__(self, conn: psycopg.Connection):
+        self.c = conn
+
+    def all(self, sql: str, params: tuple | list | None = None) -> list[dict]:
+        return self.c.execute(sql, params).fetchall()
+
+    def one(self, sql: str, params: tuple | list | None = None) -> dict | None:
+        return self.c.execute(sql, params).fetchone()
+
+    def run(self, sql: str, params: tuple | list | None = None) -> int:
+        """Returns the number of rows affected."""
+        return self.c.execute(sql, params).rowcount
+
+    insert = one  # INSERT ... RETURNING; None if ON CONFLICT DO NOTHING suppressed it
+
+    def event(self, kind: str, lead_id: int | None = None, draft_id: int | None = None, **detail: Any) -> None:
+        self.run("INSERT INTO events (lead_id, draft_id, kind, detail) VALUES (%s, %s, %s, %s)", (lead_id, draft_id, kind, j(detail)))
+
+
 class DB:
+    """Each method is its own transaction; use `tx()` when several statements belong together. Do not call these methods
+    inside a `tx()` block: they use another connection and would not see its uncommitted changes."""
+
     def __init__(self, url: str):
         self.url = url
 
     @contextmanager
-    def conn(self) -> Iterator[psycopg.Connection]:
-        with psycopg.connect(self.url, row_factory=dict_row, autocommit=False) as c:
-            yield c
+    def tx(self) -> Iterator[Tx]:
+        with _pool(self.url).connection() as c:
+            yield Tx(c)
 
     def init(self) -> None:
-        with self.conn() as c:
-            c.execute(SCHEMA)
-            c.commit()
+        with self.tx() as t:
+            t.c.execute(SCHEMA)
 
     def all(self, sql: str, params: tuple | list | None = None) -> list[dict]:
-        with self.conn() as c:
-            return c.execute(sql, params).fetchall()
+        with self.tx() as t:
+            return t.all(sql, params)
 
     def one(self, sql: str, params: tuple | list | None = None) -> dict | None:
-        with self.conn() as c:
-            return c.execute(sql, params).fetchone()
+        with self.tx() as t:
+            return t.one(sql, params)
 
     def run(self, sql: str, params: tuple | list | None = None) -> int:
-        """Execute and commit; returns the number of rows affected."""
-        with self.conn() as c:
-            cur = c.execute(sql, params)
-            c.commit()
-            return cur.rowcount
+        with self.tx() as t:
+            return t.run(sql, params)
 
     def insert(self, sql: str, params: tuple | list | None = None) -> dict | None:
-        """Execute an INSERT ... RETURNING and commit; None if a ON CONFLICT DO NOTHING suppressed it."""
-        with self.conn() as c:
-            row = c.execute(sql, params).fetchone()
-            c.commit()
-            return row
+        with self.tx() as t:
+            return t.insert(sql, params)
 
     def event(self, kind: str, lead_id: int | None = None, draft_id: int | None = None, **detail: Any) -> None:
-        self.run("INSERT INTO events (lead_id, draft_id, kind, detail) VALUES (%s, %s, %s, %s)",
-                 (lead_id, draft_id, kind, Jsonb(json.loads(json.dumps(detail, default=str)))))
+        with self.tx() as t:
+            t.event(kind, lead_id, draft_id, **detail)
 
 
 def j(value: Any) -> Jsonb:

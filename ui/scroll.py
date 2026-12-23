@@ -1,6 +1,6 @@
 """Bring a freshly finished result into view (smooth, unless the visitor asked for reduced motion)."""
 
-import streamlit.components.v1 as components
+import streamlit as st
 
 # Runs in the zero-height component iframe and reaches the page through window.parent (same origin).
 # No-ops when the result is already on screen, so a visitor who scrolled to it, or who has scrolled well
@@ -29,4 +29,4 @@ SCRIPT = """<script>
 
 
 def scroll_to_result() -> None:
-    components.html(SCRIPT, height=0)
+    st.iframe(SCRIPT, height=1)

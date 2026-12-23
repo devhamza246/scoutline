@@ -22,6 +22,8 @@ STATS = {"per_lead": {"avg_seconds": 1, "avg_cost_usd": 0}, "review": {"approval
 
 def _fake_request(method, url, **kw):
     path = url.split("/api", 1)[1]
+    if (kw.get("params") or {}).get("status") == "failed":
+        return httpx.Response(200, json=[], request=httpx.Request(method, url))
     data = {"/status": STATUS, "/icps": ICP, "/icps/1": ICP, "/leads": [LEAD], "/drafts": [], "/activity": [], "/stats": STATS}[path.split("?")[0]]
     return httpx.Response(200, json=data, request=httpx.Request(method, url))
 

@@ -5,28 +5,29 @@ Every step is recorded in the events table (the CRM activity log) and the per-le
 """
 from __future__ import annotations
 
+import logging
 import time
 from typing import Callable
 
-from .agents import checker
 from .agents.draft import draft as write_draft
 from .agents.research import MIN_FACTS, research
+from .agents.verify import check_draft
 from .config import Settings
 from .db import DB, j
 from .llm import LLM, BudgetExceeded, LLMError, LLMNotConfigured, Meter, MeteredLLM
+from .sending import is_suppressed
 from .sources import ICP, LeadSource, business_email_problem
 from .web import Web
 
 
-def is_suppressed(db: DB, email: str) -> str | None:
-    domain = email.rsplit("@", 1)[-1].lower()
-    row = db.one("SELECT reason FROM suppressions WHERE lower(email) = lower(%s) OR lower(domain) = %s LIMIT 1", (email, domain))
-    return row["reason"] if row else None
+log = logging.getLogger(__name__)
+STUCK_AFTER_MIN = 10  # well past the 4-minute task limit
+MAX_ATTEMPTS = 3
 
 
 def recently_contacted(db: DB, company_domain: str, days: int) -> bool:
     row = db.one("SELECT 1 FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE lower(l.company_domain) = lower(%s) "
-                 "AND d.status IN ('sent', 'sending') AND d.sent_at > now() - make_interval(days => %s) LIMIT 1", (company_domain, days))
+                 "AND d.status = 'sent' AND d.provider IS DISTINCT FROM 'dry-run' AND d.sent_at > now() - make_interval(days => %s) LIMIT 1", (company_domain, days))
     return row is not None
 
 
@@ -42,6 +43,7 @@ def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit:
     Returns (new lead ids, rejections [{email, reason}]). Every rejection is also logged as an event."""
     new_ids: list[int] = []
     rejected: list[dict] = []
+    seen_before: list = []
 
     def reject(email: str, reason: str) -> None:
         rejected.append({"email": email, "reason": reason})
@@ -68,11 +70,30 @@ def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit:
             (icp_id, c.source, c.external_id, c.first_name, c.last_name, c.title, c.email.lower(), c.email_domain,
              c.company_name, c.company_domain.lower(), c.company_size, c.industry))
         if row is None:
-            reject(c.email, "duplicate (already in the database)")
+            seen_before.append(c)
             continue
         new_ids.append(row["id"])
         db.event("lead_added", lead_id=row["id"], source=c.source, company=c.company_name, icp_id=icp_id)
+    for c in seen_before:
+        lead_id = _reuse_sample(db, icp_id, c) if settings.demo_mode and len(new_ids) < limit else None
+        if lead_id:
+            new_ids.append(lead_id)
+        else:
+            reject(c.email, "duplicate (already in the database)")
     return new_ids, rejected
+
+
+def _reuse_sample(db: DB, icp_id: int, c) -> int | None:
+    """Sandbox only: there are few fictional leads and many visitors, so a finished sample lead is researched again for the new
+    search. Drafts it already has stay as they are."""
+    if c.source != "sample":
+        return None
+    with db.tx() as t:
+        row = t.one("UPDATE leads SET icp_id = %s, status = 'new', error = NULL WHERE lower(email) = lower(%s) AND source = 'sample' "
+                    "AND status IN ('drafted', 'failed', 'skipped') RETURNING id", (icp_id, c.email))
+        if row:
+            t.event("lead_added", lead_id=row["id"], source=c.source, company=c.company_name, icp_id=icp_id, reused=True)
+    return row["id"] if row else None
 
 
 def source_leads(db: DB, settings: Settings, icp_id: int, source: LeadSource) -> list[int]:
@@ -81,7 +102,8 @@ def source_leads(db: DB, settings: Settings, icp_id: int, source: LeadSource) ->
     icp = ICP(name=icp_row["name"], industry=icp_row["industry"], min_size=icp_row["min_size"], max_size=icp_row["max_size"],
               titles=list(icp_row["titles"]), offer=icp_row["offer"], wanted=icp_row["wanted"])
     wanted = min(icp.wanted, settings.max_leads_per_icp)
-    db.run("UPDATE icps SET status = 'running' WHERE id = %s", (icp_id,))
+    if not db.run("UPDATE icps SET status = 'running' WHERE id = %s AND status = 'queued'", (icp_id,)):
+        return []  # delivered twice: another worker has it
     try:
         new_ids, _rejected = store_candidates(db, settings, icp_id, source.find(icp, wanted * 3), wanted)  # over-fetch: some get dropped
         db.run("UPDATE icps SET found = %s, status = 'done' WHERE id = %s", (len(new_ids), icp_id))
@@ -97,9 +119,10 @@ def process_lead(db: DB, settings: Settings, lead_id: int, llm: LLM | None, web:
     lead = db.one("SELECT l.*, i.offer FROM leads l LEFT JOIN icps i ON i.id = l.icp_id WHERE l.id = %s", (lead_id,))
     if lead is None:
         return "missing"
-    if lead["status"] not in ("new", "failed"):
-        return lead["status"]
-    db.run("UPDATE leads SET status = 'researching', error = NULL WHERE id = %s", (lead_id,))
+    with db.tx() as t:  # claim it: a job can be delivered twice, and two workers must not research the same lead
+        if not t.run("UPDATE leads SET status = 'researching', error = NULL WHERE id = %s AND status IN ('new', 'failed')", (lead_id,)):
+            return lead["status"]
+        t.event("research_started", lead_id=lead_id)
     started = time.perf_counter()
     meter = Meter(settings.max_cost_per_lead_usd)
     try:
@@ -120,7 +143,7 @@ def process_lead(db: DB, settings: Settings, lead_id: int, llm: LLM | None, web:
         t1 = time.perf_counter()
         sender = settings.from_name or "The Scoutline team"
         d = write_draft(lead, brief.facts, lead["offer"] or "", sender, mllm)
-        result = checker.check(d["subject"], d["body"], d["claims"], brief.facts, lead, lead["offer"] or "")
+        result = check_draft(d, brief.facts, lead, lead["offer"] or "", mllm)
         draft_ms = int((time.perf_counter() - t1) * 1000)
         row = db.insert("INSERT INTO drafts (lead_id, subject, body, claims, checks) VALUES (%s,%s,%s,%s,%s) RETURNING id",
                         (lead_id, d["subject"], d["body"], j(d["claims"]), j(result)))
@@ -129,10 +152,12 @@ def process_lead(db: DB, settings: Settings, lead_id: int, llm: LLM | None, web:
                  warnings=result["warnings"], cost_usd=round(meter.cost, 5))
         return "drafted"
     except (LLMError, BudgetExceeded) as exc:
+        log.warning("lead %s failed: %s", lead_id, exc)
         _finish(db, lead_id, "failed", str(exc)[:300], started, None, None, meter)
         db.event("lead_failed", lead_id=lead_id, error=str(exc)[:300])
         return "failed"
     except Exception as exc:  # never let one lead take down the batch
+        log.exception("lead %s failed", lead_id)
         _finish(db, lead_id, "failed", f"{exc.__class__.__name__}: {exc}"[:300], started, None, None, meter)
         db.event("lead_failed", lead_id=lead_id, error=f"{exc.__class__.__name__}: {exc}"[:300])
         return "failed"
@@ -144,6 +169,44 @@ def _finish(db: DB, lead_id: int, status: str, error: str | None, started: float
            "input_tokens = %s, output_tokens = %s WHERE id = %s",
            (status, error, research_ms, draft_ms, int((time.perf_counter() - started) * 1000), round(meter.cost, 5),
             meter.input_tokens, meter.output_tokens, lead_id))
+
+
+def recover_stuck(db: DB, after_min: int = STUCK_AFTER_MIN) -> dict:
+    """Find work that a crash, a kill or a lost job left behind. Returns the lead and search ids to queue again, and how many
+    interrupted sends were handed to a person (they are never re-sent automatically: the provider may have accepted them)."""
+    out: dict = {"leads": [], "icps": [], "drafts": 0}
+    with db.tx() as t:
+        stale = t.all("SELECT l.id, l.status, (SELECT COUNT(*) FROM events e WHERE e.lead_id = l.id AND e.kind = 'research_started') AS attempts "
+                      "FROM leads l WHERE l.status IN ('new', 'researching') AND l.created_at < now() - make_interval(mins => %s) "
+                      "AND NOT EXISTS (SELECT 1 FROM events e WHERE e.lead_id = l.id AND e.at > now() - make_interval(mins => %s)) "
+                      "FOR UPDATE OF l SKIP LOCKED", (after_min, after_min))
+        for lead in stale:
+            if lead["attempts"] >= MAX_ATTEMPTS:
+                t.run("UPDATE leads SET status = 'failed', error = %s WHERE id = %s", (f"interrupted {lead['attempts']} times; giving up", lead["id"]))
+                t.event("lead_failed", lead_id=lead["id"], error="interrupted too often")
+            else:
+                t.run("UPDATE leads SET status = 'new' WHERE id = %s", (lead["id"],))
+                t.event("lead_requeued", lead_id=lead["id"])
+                out["leads"].append(lead["id"])
+        out["icps"] = [r["id"] for r in t.all("SELECT id FROM icps WHERE status = 'queued' AND created_at < now() - make_interval(mins => %s)", (after_min,))]
+        t.run("UPDATE icps SET status = 'failed', error = 'the search was interrupted; please run it again' "
+              "WHERE status = 'running' AND created_at < now() - make_interval(mins => %s)", (after_min * 3,))
+        for d in t.all("SELECT d.id, d.lead_id FROM drafts d WHERE d.status = 'sending' AND NOT EXISTS (SELECT 1 FROM events e WHERE e.draft_id = d.id "
+                       "AND e.at > now() - make_interval(mins => %s)) FOR UPDATE OF d SKIP LOCKED", (after_min,)):
+            error = "interrupted while sending; it may have been delivered, so check the mail provider before you retry"
+            t.run("UPDATE drafts SET status = 'failed', error = %s WHERE id = %s", (error, d["id"]))
+            t.event("send_failed", lead_id=d["lead_id"], draft_id=d["id"], error=error)
+            out["drafts"] += 1
+    return out
+
+
+def retry_lead(db: DB, lead_id: int) -> bool:
+    """Put a failed or skipped lead back to 'new'. False if it is in any other state."""
+    with db.tx() as t:
+        ok = t.run("UPDATE leads SET status = 'new', error = NULL WHERE id = %s AND status IN ('failed', 'skipped')", (lead_id,))
+        if ok:
+            t.event("lead_retried", lead_id=lead_id)
+    return bool(ok)
 
 
 def run_icp_sync(db: DB, settings: Settings, icp_id: int, llm: LLM | None, web: Web, source: LeadSource,

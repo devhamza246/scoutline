@@ -14,7 +14,11 @@ import httpx
 
 from .config import Settings
 
-PRICING = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00)}  # USD per million tokens (in, out)
+# USD per million tokens (in, out)
+PRICING = {"claude-haiku-5-5": (0.10, 0.50), "claude-sonnet-5-5": (2.00, 10.00), "claude-sonnet-5-6": (2.00, 10.00),
+           "claude-opus-5-5": (4.00, 20.00), "claude-opus-5-6": (4.00, 20.00)}
+ATTEMPTS = 3
+RETRY_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 
 
 class LLMError(RuntimeError):
@@ -62,8 +66,9 @@ class LLM(Protocol):
 
 
 class AnthropicLLM:
-    def __init__(self, settings: Settings, base_url: str = "https://api.anthropic.com"):
-        self.s, self.base_url = settings, base_url
+    def __init__(self, settings: Settings, base_url: str = "https://api.anthropic.com", post: Callable | None = None,
+                 sleep: Callable[[float], None] = time.sleep):
+        self.s, self.base_url, self._post, self._sleep = settings, base_url, post or httpx.post, sleep
         self._cache: dict[str, dict] = {}
         self._lock = threading.Lock()
         self._cassette = Path(settings.cassette) if settings.cassette else None
@@ -86,26 +91,23 @@ class AnthropicLLM:
             raise LLMError("no recorded model response for this request (replay mode)")
         if not self.s.anthropic_key:
             raise LLMNotConfigured("ANTHROPIC_API_KEY is not set")
-        payload: dict = {"model": model, "max_tokens": max_tokens, "system": system, "messages": messages, "temperature": 0}
+        if self.s.max_cost_per_lead_usd and not any(model.startswith(k) for k in PRICING):
+            raise LLMError(f"no price is known for {model}, so the cost ceiling cannot be enforced; add it to PRICING in app/llm.py")
+        # No temperature: current models reject sampling parameters.
+        payload: dict = {"model": model, "max_tokens": max_tokens, "system": system, "messages": messages}
         if tools:
             payload["tools"] = tools
-        headers = {"x-api-key": self.s.anthropic_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
         t0 = time.perf_counter()
-        resp = httpx.post(f"{self.base_url}/v1/messages", headers=headers, json=payload, timeout=90)
-        if resp.status_code == 400 and "temperature" in resp.text.lower():
-            payload.pop("temperature")
-            resp = httpx.post(f"{self.base_url}/v1/messages", headers=headers, json=payload, timeout=90)
-        if resp.status_code == 401:
-            raise LLMError("the Anthropic API rejected the key (401)")
-        if resp.status_code == 429:
-            raise LLMError("the Anthropic API is rate limiting requests (429)")
-        if resp.status_code >= 400:
-            raise LLMError(f"the Anthropic API returned {resp.status_code}: {resp.text[:160]}")
+        resp = self._send(payload)
         body = resp.json()
         usage = body.get("usage", {})
         tin, tout = usage.get("input_tokens", 0), usage.get("output_tokens", 0)
         out = Response(body.get("content", []), model, tin, tout, (time.perf_counter() - t0) * 1000,
                        cost_of(model, tin, tout), False, body.get("stop_reason", "end_turn"))
+        if out.stop_reason == "max_tokens":
+            raise LLMError("the model reply was cut off at the token limit")
+        if out.stop_reason == "refusal":
+            raise LLMError("the model declined this request")
         if self._cassette:
             rec = {"key": key, "content": out.content, "input_tokens": tin, "output_tokens": tout, "stop_reason": out.stop_reason}
             with self._lock:
@@ -114,6 +116,27 @@ class AnthropicLLM:
                 with self._cassette.open("a", encoding="utf-8") as fh:
                     fh.write(json.dumps(rec) + "\n")
         return out
+
+    def _send(self, payload: dict) -> httpx.Response:
+        """POST with a few retries for rate limits, overload and network trouble."""
+        headers = {"x-api-key": self.s.anthropic_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+        for attempt in range(1, ATTEMPTS + 1):
+            resp, problem = None, ""
+            try:
+                resp = self._post(f"{self.base_url}/v1/messages", headers=headers, json=payload, timeout=90)
+            except httpx.TransportError as exc:
+                problem = f"the Anthropic API could not be reached ({exc.__class__.__name__})"
+            if resp is not None:
+                if resp.status_code < 400:
+                    return resp
+                problem = {401: "the Anthropic API rejected the key (401)", 429: "the Anthropic API is rate limiting requests (429)"}.get(
+                    resp.status_code, f"the Anthropic API returned {resp.status_code}: {resp.text[:160]}")
+                if resp.status_code not in RETRY_STATUS:
+                    raise LLMError(problem)
+            if attempt < ATTEMPTS:
+                asked = resp.headers.get("retry-after", "") if resp is not None else ""
+                self._sleep(min(float(asked), 20.0) if asked.replace(".", "", 1).isdigit() else 2.0 ** attempt)
+        raise LLMError(problem)
 
 
 @dataclass

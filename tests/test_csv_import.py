@@ -109,9 +109,9 @@ def test_import_creates_leads_researches_them_and_queues_drafts(db, settings):
     assert db.one("SELECT status, found FROM icps WHERE id = %s", (body["id"],)) == {"status": "done", "found": 2}
     leads = db.all("SELECT source, status, company_domain FROM leads ORDER BY id")
     assert [(l["source"], l["status"]) for l in leads] == [("csv", "drafted"), ("csv", "drafted")]
-    drafts = client.get("/api/drafts").json()
+    drafts = client.get("/api/drafts", headers=H).json()
     assert len(drafts) == 2 and all(d["checks"]["passed"] and d["facts"] for d in drafts)
-    assert {e["kind"] for e in client.get("/api/activity").json()} >= {"lead_added", "researched", "drafted"}
+    assert {e["kind"] for e in client.get("/api/activity", headers=H).json()} >= {"lead_added", "researched", "drafted"}
 
 
 def test_import_applies_the_same_compliance_gate(db, settings):

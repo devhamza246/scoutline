@@ -6,14 +6,18 @@ import httpx
 import pandas as pd
 import streamlit as st
 
+import visitor
+
 API = os.environ.get("SCOUTLINE_API_URL", "http://localhost:8000").rstrip("/")
 TOKEN = os.environ.get("SCOUTLINE_API_TOKEN", "")
+SECRET = os.environ.get("SCOUTLINE_SECRET", "")
+POLL_FOR_S = 60
 
 st.set_page_config(page_title="Scoutline", page_icon=os.path.join(os.path.dirname(__file__), "favicon.png"), layout="wide")
 
 
 def api(method: str, path: str, **kw):
-    headers = {"X-API-Token": TOKEN} if TOKEN else {}
+    headers = {**({"X-API-Token": TOKEN} if TOKEN else {}), **visitor.headers(visitor.address(), SECRET)}
     try:
         r = httpx.request(method, f"{API}{path}", headers=headers, timeout=60, **kw)
     except httpx.HTTPError as exc:
@@ -99,19 +103,24 @@ with tab_find:
             st.error(e)
         else:
             st.session_state["icp_id"] = res["id"]
+            st.session_state["poll_until"] = time.time() + POLL_FOR_S
     icp_id = st.session_state.get("icp_id")
     if icp_id:
         box = st.empty()
         with st.spinner("Researching leads: reading each company's page and drafting an email. This takes a few seconds per lead…"):
-            for _ in range(40):
+            while True:
                 icp, e = api("GET", f"/api/icps/{icp_id}")
-                if e:
-                    box.error(e)
+                if e:  # e.g. the sandbox was reset
+                    st.session_state.pop("icp_id")
+                    box.info(f"This search is no longer available ({e}). Start a new one above.")
                     break
                 counts = icp["lead_counts"]
                 working = counts.get("new", 0) + counts.get("researching", 0)
                 box.markdown(style.pipeline_html(icp), unsafe_allow_html=True)
                 if icp["status"] in ("done", "failed") and working == 0:
+                    break
+                if time.time() >= st.session_state.get("poll_until", 0):  # one waiting period per search, not one per click
+                    st.caption("Some leads are still being worked on. Their drafts will appear in the approval queue.")
                     break
                 time.sleep(1.5)
         if icp and icp.get("error"):
@@ -162,6 +171,7 @@ with tab_find:
                     st.markdown(f"**{len(res['rejected'])} row(s) skipped:**")
                     st.dataframe(pd.DataFrame(res["rejected"]), use_container_width=True, hide_index=True)
                 st.session_state["icp_id"] = res["id"]
+                st.session_state["poll_until"] = time.time() + POLL_FOR_S
 
 # ---------------------------------------------------------------------------------------------------------------------
 with tab_queue:
@@ -194,12 +204,8 @@ with tab_queue:
             if blocked:
                 override = a5.checkbox("Override the checker", key=f"o{d['id']}")
             if a1.button("Approve", key=f"a{d['id']}", type="primary", disabled=blocked and not override):
-                if subject != d["subject"] or body != d["body"]:
-                    _, e = api("POST", f"/api/drafts/{d['id']}/edit", json={"subject": subject, "body": body})
-                    if e:
-                        st.error(e)
                 with st.spinner("Running the pre-send checks and recording the approval…"):
-                    res, e = api("POST", f"/api/drafts/{d['id']}/approve", json={"override": override})
+                    res, e = api("POST", f"/api/drafts/{d['id']}/approve", json={"override": override, "subject": subject, "body": body})
                 if e:
                     st.error(e)
                 else:
@@ -215,6 +221,27 @@ with tab_queue:
                 st.error(e) if e else st.rerun()
     if not drafts:
         st.info("No drafts waiting. Run a search in the first tab.")
+    failed_drafts, _ = api("GET", "/api/drafts", params={"status": "failed"})
+    failed_leads, _ = api("GET", "/api/leads", params={"status": "failed"})
+    waiting, _ = api("GET", "/api/drafts", params={"status": "approved"})
+    if waiting:
+        st.subheader("Approved, waiting to be sent")
+        for d in waiting:
+            c1, c2 = st.columns([5, 1])
+            c1.text(f"{d['lead']['company_name']}: {d['subject']}")
+            if c2.button("Cancel", key=f"c{d['id']}"):
+                _, e = api("POST", f"/api/drafts/{d['id']}/reject", json={"reason": "cancelled before sending"})
+                st.error(e) if e else st.rerun()
+    if failed_drafts or failed_leads:
+        st.subheader("Needs attention")
+        for kind, items in (("drafts", failed_drafts or []), ("leads", failed_leads or [])):
+            for it in items:
+                c1, c2 = st.columns([5, 1])
+                name = it["lead"]["company_name"] if kind == "drafts" else it["company_name"]
+                c1.text(f"{name}: {'sending' if kind == 'drafts' else 'research'} failed. {it.get('error') or ''}")
+                if c2.button("Retry", key=f"t{kind}{it['id']}"):
+                    _, e = api("POST", f"/api/{kind}/{it['id']}/retry")
+                    st.error(e) if e else st.rerun()
 
 # ---------------------------------------------------------------------------------------------------------------------
 with tab_log:

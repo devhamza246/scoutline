@@ -34,13 +34,16 @@ flowchart LR
    returned), `search_news`, and `record_fact`. **Source traceability is enforced by code, not by asking the model nicely:**
    `record_fact` accepts a fact only if its quote occurs verbatim in a page that was actually fetched this session and every
    number in the statement appears in that quote. A fabricated fact is rejected back to the model and never reaches the brief.
+   A page that redirects to another site is not used as evidence.
 3. **Draft agent.** Writes the email from the brief and your offer and lists each claim with the fact ids behind it.
-4. **Checker.** Deterministic rules: any sentence that makes a claim about the prospect must map to a recorded fact; numbers
+4. **Verifier.** A separate model call judges whether each fact really follows from its quote, and each claim in the email from the
+   quotes it cites. Unsupported facts are dropped; an unsupported claim blocks approval. No clear verdict counts as "not supported".
+5. **Checker.** Deterministic rules: any sentence that makes a claim about the prospect must map to a recorded fact; numbers
    must be traceable; no placeholders, false familiarity ("as we discussed"), deceptive subjects, spam phrases or links.
    Blocking flags stop approval unless the reviewer explicitly overrides.
-5. **Approval queue.** The reviewer sees the draft next to the brief with source links, edits inline (the checker re-runs) and
-   approves or rejects.
-6. **Sending.** Only approved drafts. Every send re-checks the rules at send time (below).
+6. **Approval queue.** The reviewer sees the draft next to the brief with source links, edits inline (the checker re-runs) and
+   approves or rejects. Approving saves and approves exactly the text on screen; an override never covers a problem the reviewer has not seen.
+7. **Sending.** Only approved drafts. Every send re-checks the rules at send time (below).
 
 ## Compliance and safety (enforced in code, tested)
 
@@ -51,10 +54,11 @@ flowchart LR
 | Opt-out in every email | signed one-click link + `List-Unsubscribe` and `List-Unsubscribe-Post` headers; a GET never unsubscribes anyone (link scanners), the confirm POST does |
 | Postal address | appended to every email; real sending refuses to start without one (CAN-SPAM) |
 | Suppression list | email and whole-domain entries; checked at sourcing and again at send time; opt-outs cancel pending drafts |
+| Interrupted work | a worker crash never re-sends an email: the draft is marked failed for a person to check. Interrupted research is queued again, up to 3 times |
 | Rate limits | daily cap, minimum interval between sends, one email per company per 30 days; a rate-limited draft stays approved and is retried |
-| No accidental real sending | needs `SCOUTLINE_SENDING_ENABLED=1`, SendGrid key, from address, postal address, API token and a non-default secret; otherwise the dry-run mailer is used. Reserved/test domains (`.example`, `.test`) can never be delivered |
+| No accidental real sending | needs `SCOUTLINE_SENDING_ENABLED=1`, SendGrid key, from address, postal address, API token, a secret of at least 32 characters and a public https address for the opt-out link; otherwise the dry-run mailer is used. Reserved/test domains (`.example`, `.test`) can never be delivered |
 | Agent cannot be steered by web pages | page text is untrusted data; the agent has no tool that sends or writes; `fetch_page` is limited to the company's domain and URLs the news search returned |
-| SSRF-safe fetching | public IPs only, re-validated after each redirect, default ports only, size/time limits, robots.txt honoured, one request per second per host |
+| SSRF-safe fetching | public IPs only, re-validated after each redirect, the connection pinned to the validated address, default ports only, size/time limits, robots.txt honoured (also after a redirect; an unreadable one means no), one request per second per host |
 
 GDPR/CAN-SPAM notes: this is B2B outreach to work addresses with a clear opt-out and sender identity. Whether outreach to a
 given person is lawful (for example under GDPR "legitimate interest" or national rules such as Germany's) depends on their
@@ -96,8 +100,8 @@ Sources: f1, f2 → `https://harborline.example/news` (verbatim quotes verified 
 ### Cost breakdown (to be filled in with the real model)
 
 Per-lead cost is stored (`leads.cost_usd`, tokens in and out) and summed in the Results tab. Expected shape: one research loop of
-up to 8 tool turns on Sonnet (the dominant cost, mostly page text as input tokens), one draft call on Sonnet, and an optional
-Haiku claim check. At the published Sonnet 5.5 price of $2 / $10 per million tokens, about 25k input and 1.5k output tokens
+up to 8 tool turns on Sonnet (the dominant cost, mostly page text as input tokens), one draft call on Sonnet, and two short
+Haiku calls that verify the facts and the claims. At the published Sonnet 5.5 price of $2 / $10 per million tokens, about 25k input and 1.5k output tokens
 would cost roughly $0.065, which is why the default ceiling is $0.10. That is an estimate, not a measurement.
 
 ## Run it
@@ -109,13 +113,15 @@ docker compose --env-file .env up -d --build
 ```
 
 On the server, `scripts/deploy-server.sh [FULL_SHA]` pulls the image CI built and scanned for that commit
-(`ghcr.io/devhamza246/scoutline-app:<sha>`) instead of rebuilding; it falls back to a local build, and
-`SCOUTLINE_IMAGE_MODE=build` forces the local build.
+(`ghcr.io/devhamza246/scoutline-app:<sha>`) instead of rebuilding; it falls back to building that commit locally, and
+`SCOUTLINE_IMAGE_MODE=build` forces that. The image and the compose file both come from the given commit, so an older SHA is a rollback.
+Python packages are locked in `constraints.txt`; the command to refresh it is at the top of that file.
 
 It starts in **sandbox mode** by default. For real use set `SCOUTLINE_DEMO_MODE=0` and add `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`,
 and for sending `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME`, `SCOUTLINE_POSTAL_ADDRESS`,
-`SCOUTLINE_API_TOKEN` and `SCOUTLINE_SENDING_ENABLED=1`. Put the UI behind authentication (the API token protects writes, but the
-queue contains lead data). Use `SCOUTLINE_SENDGRID_SANDBOX=1` to validate SendGrid setup without delivering.
+`SCOUTLINE_API_TOKEN` and `SCOUTLINE_SENDING_ENABLED=1`. The API refuses to start in
+real mode without a token, and then needs it for reads too. Put the UI behind authentication: it holds the token, so anyone who can
+open it can see the lead data and approve drafts. Use `SCOUTLINE_SENDGRID_SANDBOX=1` to validate SendGrid setup without delivering.
 
 ### No Apollo? Import your own leads from a CSV
 
@@ -135,7 +141,7 @@ A template is in [`examples/leads-template.csv`](examples/leads-template.csv).
 ```bash
 pip install -e ".[ui,dev]" "git+https://github.com/devhamza246/gauge.git"
 docker run -d -e POSTGRES_PASSWORD=testadmin -p 127.0.0.1:55433:5432 postgres:16-alpine
-pytest                                   # 125 tests: fetch/SSRF, fact verification, checker, pipeline, sending rules, CSV import, API, eval
+pytest                                   # fetch/SSRF, fact verification, checker, pipeline, sending rules, CSV import, API, eval
 gauge ci -c eval/gauge.yml               # agent-path regression gate against eval/gauge-baseline.json
 python -m eval.blind_review export --n 30   # then fill in the verdicts and run `score`
 ```
@@ -145,7 +151,7 @@ python -m eval.blind_review export --n 30   # then fill in the verdicts and run 
 - Single workspace, no auth model beyond one API token (multi-user is out of scope for v1).
 - News search uses Google News RSS (titles and dates only), so facts from news are headline-level; the company's own pages carry the detail.
 - The checker is rules plus the fact-verification guarantee; it cannot judge whether a true fact is a good hook. That is what the human reviewer is for.
-- DNS rebinding between the address check and the connection is a residual SSRF risk; run the worker with no route to internal networks.
+- In the public sandbox all visitors share one database, so they see each other's searches; sample leads are reused for new searches.
 - No reply handling or follow-ups, no LinkedIn automation, no HubSpot/Salesforce sync (v2).
 
 MIT licensed.

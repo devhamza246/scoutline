@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+
+DEFAULT_SECRET = "scoutline-demo-secret-change-me"
 
 
 def _b(name: str, default: bool = False) -> bool:
@@ -22,13 +25,19 @@ def _f(name: str, default: float) -> float:
     return float(os.environ.get(name, default))
 
 
+def _public_https(url: str) -> bool:
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    return parts.scheme == "https" and "." in host and not host.replace(".", "").isdigit() and not host.endswith((".local", ".localhost", ".internal", ".lan"))
+
+
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL", ""))
     redis_url: str = field(default_factory=lambda: os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
     demo_mode: bool = field(default_factory=lambda: _b("SCOUTLINE_DEMO_MODE", False))
     api_token: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_API_TOKEN", ""))
-    secret: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_SECRET", "scoutline-demo-secret-change-me"))
+    secret: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_SECRET", DEFAULT_SECRET))
     public_url: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_PUBLIC_URL", "http://localhost:8000").rstrip("/"))
     # models
     anthropic_key: str = field(default_factory=lambda: os.environ.get("ANTHROPIC_API_KEY", ""))
@@ -53,6 +62,7 @@ class Settings:
     user_agent: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_USER_AGENT", "ScoutlineBot/0.1 (+https://github.com/devhamza246/scoutline)"))
     fetch_timeout_s: float = field(default_factory=lambda: _f("SCOUTLINE_FETCH_TIMEOUT_S", 8.0))
     max_leads_per_icp: int = field(default_factory=lambda: _i("SCOUTLINE_MAX_LEADS_PER_ICP", 10))
+    sendgrid_sandbox: bool = field(default_factory=lambda: _b("SCOUTLINE_SENDGRID_SANDBOX", False))
     max_csv_leads: int = field(default_factory=lambda: _i("SCOUTLINE_MAX_CSV_LEADS", 50))
 
     @property
@@ -62,9 +72,7 @@ class Settings:
 
     @property
     def can_send_for_real(self) -> bool:
-        return (self.sending_enabled and not self.demo_mode and bool(self.sendgrid_key) and bool(self.from_email)
-                and bool(self.from_name) and bool(self.postal_address) and bool(self.api_token)
-                and self.secret != "scoutline-demo-secret-change-me")
+        return not self.sending_blockers()
 
     def sending_blockers(self) -> list[str]:
         out = []
@@ -72,8 +80,10 @@ class Settings:
             out.append("demo mode is on (sandbox)")
         if not self.sending_enabled:
             out.append("SCOUTLINE_SENDING_ENABLED is not set")
-        if self.secret == "scoutline-demo-secret-change-me":
-            out.append("SCOUTLINE_SECRET is still the default (opt-out links would be forgeable)")
+        if len(self.secret) < 32 or "change-me" in self.secret.lower():
+            out.append("SCOUTLINE_SECRET is a placeholder or shorter than 32 characters (opt-out links would be forgeable)")
+        if not _public_https(self.public_url):
+            out.append("SCOUTLINE_PUBLIC_URL is not a public https address (recipients could not open the opt-out link)")
         for name, val in (("SENDGRID_API_KEY", self.sendgrid_key), ("SCOUTLINE_FROM_EMAIL", self.from_email),
                           ("SCOUTLINE_FROM_NAME", self.from_name), ("SCOUTLINE_POSTAL_ADDRESS", self.postal_address),
                           ("SCOUTLINE_API_TOKEN", self.api_token)):
