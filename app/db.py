@@ -104,6 +104,8 @@ ALTER TABLE icps ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
 ALTER TABLE leads ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
 ALTER TABLE events ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
 ALTER TABLE suppressions ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
+-- Which mailer the approval was given for: an approval from a dry run must not turn into a real email later.
+ALTER TABLE drafts ADD COLUMN IF NOT EXISTS approved_for TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS leads_workspace_email_uq ON leads (workspace, lower(email));
 CREATE UNIQUE INDEX IF NOT EXISTS suppressions_workspace_email_uq ON suppressions (workspace, lower(email)) WHERE email IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS suppressions_workspace_domain_uq ON suppressions (workspace, lower(domain)) WHERE domain IS NOT NULL;

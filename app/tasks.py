@@ -12,6 +12,7 @@ from .config import Settings
 from .db import DB
 from .mailer import make_mailer
 from .pipeline import process_lead, recover_stuck, source_leads
+from .privacy import purge_old_leads
 from .runtime import runtime
 from .sending import drain
 
@@ -22,8 +23,10 @@ celery_app = Celery("scoutline", broker=settings.redis_url, backend=None)
 _beat = {"drain-send-queue": {"task": "scoutline.drain_sends", "schedule": 60.0},
          "recover-stuck": {"task": "scoutline.recover_stuck", "schedule": 300.0},
          "heartbeat": {"task": "scoutline.heartbeat", "schedule": 60.0}}
-if settings.demo_mode:  # the public sandbox is wiped on a schedule, like the other demos
+if settings.demo_mode and not settings.keep_data:  # the public sandbox is wiped on a schedule, like the other demos
     _beat["reset-demo"] = {"task": "scoutline.reset_demo", "schedule": 6 * 3600.0}
+if settings.retention_days > 0:  # hourly, because a restart starts the interval again
+    _beat["purge-old-leads"] = {"task": "scoutline.purge_old_leads", "schedule": 3600.0}
 celery_app.conf.update(
     task_always_eager=os.environ.get("SCOUTLINE_EAGER", "0") == "1",
     task_acks_late=True, worker_prefetch_multiplier=1, task_time_limit=240, broker_connection_retry_on_startup=True,
@@ -95,10 +98,17 @@ def _first_heartbeat(**_kw) -> None:
     HEARTBEAT.touch()
 
 
+@celery_app.task(name="scoutline.purge_old_leads")
+def purge_old_leads_task() -> int:
+    return purge_old_leads(_db(), Settings())
+
+
 @celery_app.task(name="scoutline.reset_demo")
 def reset_demo() -> str:
     s = Settings()
     if not s.demo_mode:
         return "skipped: not demo mode"
+    if s.keep_data:
+        return "skipped: SCOUTLINE_KEEP_DATA is set"
     _db().run("TRUNCATE events, drafts, briefs, leads, icps, suppressions RESTART IDENTITY CASCADE")
     return "reset"

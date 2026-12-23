@@ -78,7 +78,7 @@ with st.sidebar:
     style.rules_ledger(["approval required", "business emails only", "opt-out link + postal address in every email",
                         "suppression list honoured", f"max {lim['daily_send_cap']}/day, {lim['min_send_interval_s']}s apart",
                         f"one email per company per {lim['per_company_cooldown_days']} days"])
-    if status["demo_mode"] and st.button("Reset demo data", use_container_width=True):
+    if status.get("can_reset", status["demo_mode"]) and st.button("Reset demo data", use_container_width=True):
         api("POST", "/api/demo/reset")
         st.rerun()
 
@@ -256,6 +256,18 @@ with tab_log:
     else:
         st.info("Nothing yet.")
     st.caption("Every state change is logged here: this is the CRM record.")
+    with st.expander("Do not contact, or forget a person"):
+        c1, c2 = st.columns(2)
+        who = c1.text_input("Email address or company domain to block", key="block_who").strip()
+        if c1.button("Add to the do-not-contact list", key="block_go"):
+            _, e = api("POST", "/api/suppressions", json={"email" if "@" in who.lstrip("@") else "domain": who, "reason": "added by hand"})
+            c1.error(e) if e else c1.success(f"{who} will not be contacted. Drafts that were waiting are cancelled.")
+        person = c2.text_input("Email address to forget", key="forget_email",
+                               help="Deletes the lead, its research and its drafts for good, and takes the address out of this log. "
+                                    "The address stays on the do-not-contact list, so a later import cannot write to it again.").strip()
+        if c2.button("Delete this person's data", key="forget_go"):
+            res, e = api("POST", "/api/people/forget", json={"email": person})
+            c2.error(e) if e else c2.success(f"Done. {res['leads']} lead(s) deleted. The address stays on the do-not-contact list.")
 
 # ---------------------------------------------------------------------------------------------------------------------
 with tab_results:

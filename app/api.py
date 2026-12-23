@@ -25,6 +25,7 @@ from .db import DB
 from .mailer import make_mailer
 from .csv_import import CsvError, MAX_CHARS, domain_of, parse_csv
 from .pipeline import create_icp, retry_lead, store_candidates
+from .privacy import forget_person
 from .sending import drain, read_token, send_draft, suppress, verify_token
 from .sources import EMAIL_RE, ICP
 
@@ -65,6 +66,10 @@ class SuppressIn(BaseModel):
     email: str | None = Field(default=None, max_length=200)
     domain: str | None = Field(default=None, max_length=200)
     reason: str = Field(default="manual", max_length=120)
+
+
+class ForgetIn(BaseModel):
+    email: str = Field(max_length=200)
 
 
 class RateLimiter:
@@ -174,7 +179,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
     def status() -> dict:
         mailer = make_mailer(s)
         from .runtime import make_llm
-        return {"version": __version__, "demo_mode": s.demo_mode, "sources": "sample (fictional)" if (s.demo_mode or not s.apollo_key) else "apollo",
+        return {"version": __version__, "demo_mode": s.demo_mode, "can_reset": s.demo_mode and not s.keep_data, "sources": "sample (fictional)" if (s.demo_mode or not s.apollo_key) else "apollo",
                 "model": "rule-based demo model (no LLM)" if s.demo_mode else (s.research_model if make_llm(s) else "not configured"),
                 "mailer": mailer.name, "real_sending": s.can_send_for_real, "csv_import": not s.demo_mode, "max_csv_leads": s.max_csv_leads, "sending_blockers": [] if s.can_send_for_real else s.sending_blockers(),
                 "limits": {"daily_send_cap": s.daily_send_cap, "min_send_interval_s": s.min_send_interval_s,
@@ -257,11 +262,11 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
 
     @app.post("/api/drafts/{draft_id}/approve", dependencies=[Depends(require_write), Depends(own_draft)])
     def approve(draft_id: int, body: ApproveIn) -> dict:
+        mailer = make_mailer(s)
         try:
-            out = review.approve(db, draft_id, body.override, body.subject, body.body)
+            out = review.approve(db, draft_id, body.override, body.subject, body.body, mailer.name)
         except review.ReviewError as exc:
             raise HTTPException(409, str(exc)) from exc
-        mailer = make_mailer(s)
         if mailer.name == "dry-run":
             status_, detail = send_draft(db, s, draft_id, mailer)
         else:
@@ -329,6 +334,17 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
             suppress(db, body.reason, domain=domain, workspace=ws)
         return {"ok": True}
 
+    @app.post("/api/people/forget", dependencies=[Depends(require_write)])
+    def forget(body: ForgetIn, ws: str = Depends(workspace)) -> dict:
+        """Delete everything stored about a person, and add the address to the opt-out list."""
+        email = body.email.strip()
+        if not EMAIL_RE.match(email):
+            raise HTTPException(422, "that is not a valid email address")
+        try:
+            return forget_person(db, email, ws)
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+
     @app.post("/api/drain", dependencies=[Depends(require_write)])
     def drain_now() -> dict:
         return drain(db, s, make_mailer(s))
@@ -337,6 +353,8 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
     def demo_reset(request: Request, ws: str = Depends(workspace)) -> dict:
         if not s.demo_mode:
             raise HTTPException(404, "only available in demo mode")
+        if s.keep_data:
+            raise HTTPException(403, "this copy keeps its data (SCOUTLINE_KEEP_DATA is set)")
         if not limiter.allow("reset:" + visitor(request), 3, 3600):
             raise HTTPException(429, "rate limit")
         with db.tx() as t:  # only the caller's workspace; briefs and drafts go with their leads

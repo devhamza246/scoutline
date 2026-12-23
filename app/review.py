@@ -48,9 +48,11 @@ def _blockers(checks: dict) -> set[str]:
     return {f["message"] for f in checks.get("flags", []) if f["severity"] == "block"}
 
 
-def approve(db: DB, draft_id: int, override: bool = False, subject: str | None = None, body: str | None = None) -> dict:
+def approve(db: DB, draft_id: int, override: bool = False, subject: str | None = None, body: str | None = None,
+            mailer: str | None = None) -> dict:
     """Approve the draft, saving the reviewer's text (if given) in the same transaction, so that what was on screen is what is sent.
-    An override covers only the blocking flags the reviewer has already seen, not new ones raised by this edit."""
+    An override covers only the blocking flags the reviewer has already seen, not new ones raised by this edit.
+    `mailer` is what the approval is for: with another mailer the draft needs a new approval."""
     refused = ""
     with db.tx() as t:
         before = _locked_draft(t, draft_id)
@@ -62,7 +64,7 @@ def approve(db: DB, draft_id: int, override: bool = False, subject: str | None =
         elif now and not override:
             refused = "the checker blocked this draft; fix it, or approve with an explicit override"
         else:
-            t.run("UPDATE drafts SET status = 'approved', approved_at = now() WHERE id = %s", (draft_id,))
+            t.run("UPDATE drafts SET status = 'approved', approved_at = now(), approved_for = %s WHERE id = %s", (mailer, draft_id))
             t.event("approved", lead_id=row["lead_id"], draft_id=draft_id, edited=row["edited"], override=bool(override and now))
     if refused:  # raised outside the transaction, so that the edit is kept
         raise ReviewError(refused)
@@ -74,7 +76,7 @@ def reject(db: DB, draft_id: int, reason: str = "") -> dict:
     with db.tx() as t:
         row = _locked_draft(t, draft_id)
         _require(row, "rejected", "pending", "approved")
-        t.run("UPDATE drafts SET status = 'rejected', reject_reason = %s, approved_at = NULL WHERE id = %s", (reason[:300], draft_id))
+        t.run("UPDATE drafts SET status = 'rejected', reject_reason = %s, approved_at = NULL, approved_for = NULL WHERE id = %s", (reason[:300], draft_id))
         t.event("rejected", lead_id=row["lead_id"], draft_id=draft_id, reason=reason[:300], was=row["status"])
     return {"id": draft_id, "status": "rejected"}
 
@@ -92,7 +94,7 @@ def retry(db: DB, draft_id: int) -> dict:
     with db.tx() as t:
         row = _locked_draft(t, draft_id)
         _require(row, "retried", *RETRYABLE)
-        t.run("UPDATE drafts SET status = 'pending', approved_at = NULL, sent_at = NULL, provider = NULL, provider_message_id = NULL, "
+        t.run("UPDATE drafts SET status = 'pending', approved_at = NULL, approved_for = NULL, sent_at = NULL, provider = NULL, provider_message_id = NULL, "
               "error = NULL WHERE id = %s", (draft_id,))
         t.event("draft_retried", lead_id=row["lead_id"], draft_id=draft_id, was=row["status"], error=row["error"])
     return {"id": draft_id, "status": "pending"}

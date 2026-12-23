@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from .config import Settings
 from .db import DB, Tx
-from .mailer import Mailer, MailerBusy, Message
+from .mailer import Mailer, MailerBusy, Message, delivers
 from .sources import business_email_problem
 
 log = logging.getLogger(__name__)
@@ -129,8 +129,9 @@ def send_allowed(db: DB | Tx, settings: Settings, lead: dict, draft: dict, real:
     return True, "ok", False
 
 
-def _claim(db: DB, settings: Settings, draft_id: int, real: bool) -> tuple[dict | None, tuple[str, str]]:
+def _claim(db: DB, settings: Settings, draft_id: int, mailer: Mailer) -> tuple[dict | None, tuple[str, str]]:
     """Check the rules and mark the draft as being sent, one caller at a time, so that parallel workers cannot pass a limit together."""
+    real = delivers(mailer)
     with db.tx() as t:
         t.one("SELECT pg_advisory_xact_lock(%s)", (SEND_LOCK,))
         row = t.one("SELECT d.*, row_to_json(l.*) AS lead FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE d.id = %s FOR UPDATE OF d", (draft_id,))
@@ -138,6 +139,11 @@ def _claim(db: DB, settings: Settings, draft_id: int, real: bool) -> tuple[dict 
             return None, ("missing", "no such draft")
         if row["status"] in ("sending", "sent", "dry_run"):
             return None, ("skipped", "already sent or being sent")
+        if row["status"] == "approved" and row["approved_for"] not in (None, mailer.name):
+            reason = f"approved for {row['approved_for']}, but the mailer is now {mailer.name}: approve it again"
+            t.run("UPDATE drafts SET status = 'pending', approved_at = NULL, approved_for = NULL WHERE id = %s", (draft_id,))
+            t.event("approval_expired", lead_id=row["lead_id"], draft_id=draft_id, reason=reason)
+            return None, ("pending", reason)
         ok, reason, retry = send_allowed(t, settings, row["lead"], row, real)
         if not ok:
             if retry:
@@ -153,8 +159,8 @@ def _claim(db: DB, settings: Settings, draft_id: int, real: bool) -> tuple[dict 
 
 def send_draft(db: DB, settings: Settings, draft_id: int, mailer: Mailer) -> tuple[str, str]:
     """Send one approved draft. Returns (status, detail). Safe to call twice: only one caller can claim the draft."""
-    real = mailer.name != "dry-run"
-    row, outcome = _claim(db, settings, draft_id, real)
+    real = delivers(mailer)
+    row, outcome = _claim(db, settings, draft_id, mailer)
     if row is None:
         return outcome
     lead = row["lead"]
