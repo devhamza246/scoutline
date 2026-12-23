@@ -123,6 +123,13 @@ and for sending `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME
 real mode without a token, and then needs it for reads too. Put the UI behind authentication: it holds the token, so anyone who can
 open it can see the lead data and approve drafts. Use `SCOUTLINE_SENDGRID_SANDBOX=1` to validate SendGrid setup without delivering.
 
+### Holding real people's data
+
+- `SCOUTLINE_KEEP_DATA=1` stops demo mode from wiping the database. Set it on any copy that has ever held real leads.
+- `SCOUTLINE_RETENTION_DAYS` deletes leads, briefs and drafts after that many days (default 0, keep). Leads the company cooldown still needs stay until it ends.
+- The Activity tab (or `POST /api/people/forget`) deletes one person's data and strips the address from the log. The opt-out list always survives.
+- An approval belongs to the mailer it was given for. If you switch from dry run to real sending, drafts that were still waiting need a new approval.
+
 ### No Apollo? Import your own leads from a CSV
 
 In real mode (not the public sandbox) the first tab has a CSV upload, and the API has `POST /api/leads/import` with `{name, offer, csv}`.

@@ -52,6 +52,8 @@ class SendGridMailer:
 
     def __init__(self, settings: Settings, sandbox: bool = False, client: httpx.Client | None = None):
         self.key, self.sandbox, self.client = settings.sendgrid_key, sandbox, client
+        if sandbox:  # SendGrid checks the message but delivers nothing
+            self.name = "sendgrid-sandbox"
 
     def send(self, msg: Message) -> str:
         payload = {
@@ -75,6 +77,11 @@ class SendGridMailer:
         if resp.status_code == 429:
             raise MailerBusy("SendGrid rate limit reached (429)")
         raise MailerError(f"SendGrid returned {resp.status_code}: {resp.text[:200]}")
+
+
+def delivers(mailer: Mailer) -> bool:
+    """True if a send reaches the recipient."""
+    return mailer.name not in ("dry-run", "sendgrid-sandbox")
 
 
 def make_mailer(settings: Settings, sandbox: bool = False) -> Mailer:

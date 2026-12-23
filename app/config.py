@@ -36,6 +36,8 @@ class Settings:
     database_url: str = field(default_factory=lambda: os.environ.get("DATABASE_URL", ""))
     redis_url: str = field(default_factory=lambda: os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
     demo_mode: bool = field(default_factory=lambda: _b("SCOUTLINE_DEMO_MODE", False))
+    keep_data: bool = field(default_factory=lambda: _b("SCOUTLINE_KEEP_DATA", False))  # this database holds real leads: never wipe it
+    retention_days: int = field(default_factory=lambda: _i("SCOUTLINE_RETENTION_DAYS", 0))  # delete older leads; 0 keeps them
     api_token: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_API_TOKEN", ""))
     secret: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_SECRET", DEFAULT_SECRET))
     public_url: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_PUBLIC_URL", "http://localhost:8000").rstrip("/"))
