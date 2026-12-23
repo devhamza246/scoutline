@@ -31,10 +31,10 @@ def recently_contacted(db: DB, company_domain: str, days: int) -> bool:
     return row is not None
 
 
-def create_icp(db: DB, icp: ICP) -> int:
-    row = db.insert("INSERT INTO icps (name, industry, min_size, max_size, titles, offer, wanted) VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
-                    (icp.name, icp.industry, icp.min_size, icp.max_size, icp.titles, icp.offer, icp.wanted))
-    db.event("icp_created", name=icp.name, wanted=icp.wanted, icp_id=row["id"])
+def create_icp(db: DB, icp: ICP, workspace: str = "") -> int:
+    row = db.insert("INSERT INTO icps (name, industry, min_size, max_size, titles, offer, wanted, workspace) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                    (icp.name, icp.industry, icp.min_size, icp.max_size, icp.titles, icp.offer, icp.wanted, workspace))
+    db.event("icp_created", workspace=workspace, name=icp.name, wanted=icp.wanted, icp_id=row["id"])
     return row["id"]
 
 
@@ -44,10 +44,11 @@ def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit:
     new_ids: list[int] = []
     rejected: list[dict] = []
     seen_before: list = []
+    workspace = db.one("SELECT workspace FROM icps WHERE id = %s", (icp_id,))["workspace"]
 
     def reject(email: str, reason: str) -> None:
         rejected.append({"email": email, "reason": reason})
-        db.event("lead_rejected", reason=reason, email=email, icp_id=icp_id)
+        db.event("lead_rejected", workspace=workspace, reason=reason, email=email, icp_id=icp_id)
 
     for c in candidates:
         if len(new_ids) >= limit:
@@ -56,7 +57,7 @@ def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit:
         if problem:
             reject(c.email, problem)
             continue
-        sup = is_suppressed(db, c.email)
+        sup = is_suppressed(db, c.email, workspace)
         if sup:
             reject(c.email, f"suppressed: {sup}")
             continue
@@ -65,17 +66,17 @@ def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit:
             continue
         row = db.insert(
             "INSERT INTO leads (icp_id, source, external_id, first_name, last_name, title, email, email_domain, company_name, "
-            "company_domain, company_size, industry) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
-            "ON CONFLICT (lower(email)) DO NOTHING RETURNING id",
+            "company_domain, company_size, industry, workspace) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+            "ON CONFLICT (workspace, lower(email)) DO NOTHING RETURNING id",
             (icp_id, c.source, c.external_id, c.first_name, c.last_name, c.title, c.email.lower(), c.email_domain,
-             c.company_name, c.company_domain.lower(), c.company_size, c.industry))
+             c.company_name, c.company_domain.lower(), c.company_size, c.industry, workspace))
         if row is None:
             seen_before.append(c)
             continue
         new_ids.append(row["id"])
         db.event("lead_added", lead_id=row["id"], source=c.source, company=c.company_name, icp_id=icp_id)
     for c in seen_before:
-        lead_id = _reuse_sample(db, icp_id, c) if settings.demo_mode and len(new_ids) < limit else None
+        lead_id = _reuse_sample(db, icp_id, c, workspace) if settings.demo_mode and len(new_ids) < limit else None
         if lead_id:
             new_ids.append(lead_id)
         else:
@@ -83,14 +84,14 @@ def store_candidates(db: DB, settings: Settings, icp_id: int, candidates, limit:
     return new_ids, rejected
 
 
-def _reuse_sample(db: DB, icp_id: int, c) -> int | None:
-    """Sandbox only: there are few fictional leads and many visitors, so a finished sample lead is researched again for the new
+def _reuse_sample(db: DB, icp_id: int, c, workspace: str) -> int | None:
+    """Sandbox only: there are few fictional leads, so a finished sample lead is researched again for the new
     search. Drafts it already has stay as they are."""
     if c.source != "sample":
         return None
     with db.tx() as t:
-        row = t.one("UPDATE leads SET icp_id = %s, status = 'new', error = NULL WHERE lower(email) = lower(%s) AND source = 'sample' "
-                    "AND status IN ('drafted', 'failed', 'skipped') RETURNING id", (icp_id, c.email))
+        row = t.one("UPDATE leads SET icp_id = %s, status = 'new', error = NULL WHERE workspace = %s AND lower(email) = lower(%s) AND source = 'sample' "
+                    "AND status IN ('drafted', 'failed', 'skipped') RETURNING id", (icp_id, workspace, c.email))
         if row:
             t.event("lead_added", lead_id=row["id"], source=c.source, company=c.company_name, icp_id=icp_id, reused=True)
     return row["id"] if row else None
@@ -109,7 +110,7 @@ def source_leads(db: DB, settings: Settings, icp_id: int, source: LeadSource) ->
         db.run("UPDATE icps SET found = %s, status = 'done' WHERE id = %s", (len(new_ids), icp_id))
     except Exception as exc:
         db.run("UPDATE icps SET status = 'failed', error = %s WHERE id = %s", (str(exc)[:300], icp_id))
-        db.event("icp_failed", error=str(exc)[:300], icp_id=icp_id)
+        db.event("icp_failed", workspace=icp_row["workspace"], error=str(exc)[:300], icp_id=icp_id)
         raise
     return new_ids
 

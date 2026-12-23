@@ -25,7 +25,7 @@ from .db import DB
 from .mailer import make_mailer
 from .csv_import import CsvError, MAX_CHARS, domain_of, parse_csv
 from .pipeline import create_icp, retry_lead, store_candidates
-from .sending import drain, send_draft, suppress, verify_token
+from .sending import drain, read_token, send_draft, suppress, verify_token
 from .sources import EMAIL_RE, ICP
 
 
@@ -125,12 +125,30 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
             from .tasks import process_lead_task
             process_lead_task.delay(lead_id)
 
+    def sign(text: str) -> str:
+        return hmac.new(s.secret.encode(), text.encode(), hashlib.sha256).hexdigest()
+
     def visitor(request: Request) -> str:
         """Who a rate limit applies to. The UI calls from one address for everyone, so it names the visitor and signs the name."""
-        name, sig = request.headers.get("x-visitor", ""), request.headers.get("x-visitor-sig", "")
-        if name and _same(sig, hmac.new(s.secret.encode(), f"visitor:{name}".encode(), hashlib.sha256).hexdigest()):
+        name = request.headers.get("x-visitor", "")
+        return name if name and _same(request.headers.get("x-visitor-sig", ""), sign(f"visitor:{name}")) else client_ip(request)
+
+    def workspace(request: Request) -> str:
+        """Whose data a request may see and change. The UI signs the visitor's workspace; a direct call gets one for its address."""
+        if not s.demo_mode:
+            return ""
+        name = request.headers.get("x-workspace", "")
+        if name and _same(request.headers.get("x-workspace-sig", ""), sign(f"workspace:{name}")):
             return name
-        return client_ip(request)
+        return "ip-" + sign(f"address:{client_ip(request)}")[:24]
+
+    def own_lead(lead_id: int, ws: str = Depends(workspace)) -> None:
+        if db.one("SELECT 1 FROM leads WHERE id = %s AND workspace = %s", (lead_id, ws)) is None:
+            raise HTTPException(404, "lead not found")
+
+    def own_draft(draft_id: int, ws: str = Depends(workspace)) -> None:
+        if db.one("SELECT 1 FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE d.id = %s AND l.workspace = %s", (draft_id, ws)) is None:
+            raise HTTPException(404, "draft not found")
 
     def require_token(x_api_token: str | None = Header(default=None)) -> None:
         if not s.api_token or not x_api_token or not _same(x_api_token, s.api_token):
@@ -164,12 +182,12 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
                            "max_cost_per_lead_usd": s.max_cost_per_lead_usd}}
 
     @app.post("/api/icps", dependencies=[Depends(require_write)])
-    def new_icp(body: IcpIn, request: Request) -> dict:
+    def new_icp(body: IcpIn, request: Request, ws: str = Depends(workspace)) -> dict:
         if s.demo_mode and not limiter.allow("icp:" + visitor(request), 6, 3600):
             raise HTTPException(429, "the demo allows 6 searches per hour per visitor")
         titles = [t.strip() for t in body.titles if t.strip()]
         icp_id = create_icp(db, ICP(name=body.name, industry=body.industry, min_size=body.min_size, max_size=body.max_size,
-                                    titles=titles, offer=body.offer, wanted=body.wanted))
+                                    titles=titles, offer=body.offer, wanted=body.wanted), ws)
         enqueue(icp_id)
         return {"id": icp_id}
 
@@ -196,18 +214,18 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
                 "rows_in_file": parsed.total_rows, "file_truncated": parsed.truncated}
 
     @app.get("/api/icps/{icp_id}", dependencies=[Depends(require_read)])
-    def get_icp(icp_id: int) -> dict:
-        icp = db.one("SELECT * FROM icps WHERE id = %s", (icp_id,))
+    def get_icp(icp_id: int, ws: str = Depends(workspace)) -> dict:
+        icp = db.one("SELECT * FROM icps WHERE id = %s AND workspace = %s", (icp_id, ws))
         if icp is None:
             raise HTTPException(404, "ICP not found")
         counts = {r["status"]: r["n"] for r in db.all("SELECT status, COUNT(*) AS n FROM leads WHERE icp_id = %s GROUP BY status", (icp_id,))}
         return {**icp, "lead_counts": counts}
 
     @app.get("/api/leads", dependencies=[Depends(require_read)])
-    def leads(icp_id: int | None = None, status: str | None = None, limit: int = 100) -> list[dict]:
+    def leads(icp_id: int | None = None, status: str | None = None, limit: int = 100, ws: str = Depends(workspace)) -> list[dict]:
         sql = ("SELECT l.id, l.icp_id, l.first_name, l.last_name, l.title, l.email, l.company_name, l.company_domain, l.company_size, l.industry, "
-               "l.status, l.error, l.total_ms, l.cost_usd, l.source FROM leads l WHERE TRUE ")
-        params: list = []
+               "l.status, l.error, l.total_ms, l.cost_usd, l.source FROM leads l WHERE l.workspace = %s ")
+        params: list = [ws]
         if icp_id is not None:
             sql += "AND l.icp_id = %s "
             params.append(icp_id)
@@ -219,11 +237,11 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         return db.all(sql, params)
 
     @app.get("/api/drafts", dependencies=[Depends(require_read)])
-    def drafts(status: str | None = "pending", icp_id: int | None = None, limit: int = 100) -> list[dict]:
+    def drafts(status: str | None = "pending", icp_id: int | None = None, limit: int = 100, ws: str = Depends(workspace)) -> list[dict]:
         sql = ("SELECT d.id, d.lead_id, d.subject, d.body, d.claims, d.checks, d.status, d.edited, d.reject_reason, d.created_at, d.sent_at, d.provider, "
                "d.error, row_to_json(l.*) AS lead, b.facts, b.tool_calls FROM drafts d JOIN leads l ON l.id = d.lead_id "
-               "LEFT JOIN briefs b ON b.lead_id = d.lead_id WHERE TRUE ")
-        params: list = []
+               "LEFT JOIN briefs b ON b.lead_id = d.lead_id WHERE l.workspace = %s ")
+        params: list = [ws]
         if status and status != "all":
             sql += "AND d.status = %s "
             params.append(status)
@@ -237,7 +255,7 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
             r["lead"] = {k: r["lead"][k] for k in ("id", "first_name", "last_name", "title", "email", "company_name", "company_domain", "company_size", "industry", "source")}
         return rows
 
-    @app.post("/api/drafts/{draft_id}/approve", dependencies=[Depends(require_write)])
+    @app.post("/api/drafts/{draft_id}/approve", dependencies=[Depends(require_write), Depends(own_draft)])
     def approve(draft_id: int, body: ApproveIn) -> dict:
         try:
             out = review.approve(db, draft_id, body.override, body.subject, body.body)
@@ -252,28 +270,28 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
             status_, detail = "queued", "queued for sending within the rate limits"
         return {**out, "send_status": status_, "send_detail": detail, "mailer": mailer.name}
 
-    @app.post("/api/drafts/{draft_id}/reject", dependencies=[Depends(require_write)])
+    @app.post("/api/drafts/{draft_id}/reject", dependencies=[Depends(require_write), Depends(own_draft)])
     def reject(draft_id: int, body: RejectIn) -> dict:
         try:
             return review.reject(db, draft_id, body.reason)
         except review.ReviewError as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.post("/api/drafts/{draft_id}/retry", dependencies=[Depends(require_write)])
+    @app.post("/api/drafts/{draft_id}/retry", dependencies=[Depends(require_write), Depends(own_draft)])
     def retry_draft(draft_id: int) -> dict:
         try:
             return review.retry(db, draft_id)
         except review.ReviewError as exc:
             raise HTTPException(409, str(exc)) from exc
 
-    @app.post("/api/leads/{lead_id}/retry", dependencies=[Depends(require_write)])
+    @app.post("/api/leads/{lead_id}/retry", dependencies=[Depends(require_write), Depends(own_lead)])
     def retry_one_lead(lead_id: int) -> dict:
         if not retry_lead(db, lead_id):
             raise HTTPException(409, "only failed or skipped leads can be retried")
         enqueue_one(lead_id)
         return {"id": lead_id, "status": "new"}
 
-    @app.post("/api/drafts/{draft_id}/edit", dependencies=[Depends(require_write)])
+    @app.post("/api/drafts/{draft_id}/edit", dependencies=[Depends(require_write), Depends(own_draft)])
     def edit(draft_id: int, body: EditIn) -> dict:
         try:
             return review.edit(db, draft_id, body.subject, body.body)
@@ -281,22 +299,22 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
             raise HTTPException(409, str(exc)) from exc
 
     @app.get("/api/activity", dependencies=[Depends(require_read)])
-    def activity(limit: int = 100, lead_id: int | None = None) -> list[dict]:
-        sql = "SELECT e.id, e.at, e.kind, e.lead_id, e.draft_id, e.detail, l.company_name FROM events e LEFT JOIN leads l ON l.id = e.lead_id "
-        params: list = []
+    def activity(limit: int = 100, lead_id: int | None = None, ws: str = Depends(workspace)) -> list[dict]:
+        sql = "SELECT e.id, e.at, e.kind, e.lead_id, e.draft_id, e.detail, l.company_name FROM events e LEFT JOIN leads l ON l.id = e.lead_id WHERE e.workspace = %s "
+        params: list = [ws]
         if lead_id is not None:
-            sql += "WHERE e.lead_id = %s "
+            sql += "AND e.lead_id = %s "
             params.append(lead_id)
         sql += "ORDER BY e.id DESC LIMIT %s"
         params.append(min(max(limit, 1), 500))
         return db.all(sql, params)
 
     @app.get("/api/stats", dependencies=[Depends(require_read)])
-    def stats() -> dict:
-        return review.stats(db)
+    def stats(ws: str = Depends(workspace)) -> dict:
+        return review.stats(db, ws)
 
     @app.post("/api/suppressions", dependencies=[Depends(require_write)])
-    def add_suppression(body: SuppressIn) -> dict:
+    def add_suppression(body: SuppressIn, ws: str = Depends(workspace)) -> dict:
         email, given = (body.email or "").strip(), (body.domain or "").strip()
         if not email and not given:
             raise HTTPException(422, "give an email or a domain")
@@ -306,9 +324,9 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         if given and not domain:
             raise HTTPException(422, "that is not a valid domain")
         if email:
-            suppress(db, body.reason, email=email)
+            suppress(db, body.reason, email=email, workspace=ws)
         if domain:
-            suppress(db, body.reason, domain=domain)
+            suppress(db, body.reason, domain=domain, workspace=ws)
         return {"ok": True}
 
     @app.post("/api/drain", dependencies=[Depends(require_write)])
@@ -316,12 +334,14 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
         return drain(db, s, make_mailer(s))
 
     @app.post("/api/demo/reset")
-    def demo_reset(request: Request) -> dict:
+    def demo_reset(request: Request, ws: str = Depends(workspace)) -> dict:
         if not s.demo_mode:
             raise HTTPException(404, "only available in demo mode")
         if not limiter.allow("reset:" + visitor(request), 3, 3600):
             raise HTTPException(429, "rate limit")
-        db.run("TRUNCATE events, drafts, briefs, leads, icps, suppressions RESTART IDENTITY CASCADE")
+        with db.tx() as t:  # only the caller's workspace; briefs and drafts go with their leads
+            for table in ("events", "leads", "icps", "suppressions"):
+                t.run(f"DELETE FROM {table} WHERE workspace = %s", (ws,))
         return {"ok": True}
 
     # --- opt-out (public) ------------------------------------------------------------------------------------------
@@ -341,10 +361,11 @@ def create_app(settings: Settings | None = None, enqueue_icp: Callable[[int], No
 
     @app.post("/u/{token}", response_class=HTMLResponse)
     def optout_confirm(token: str) -> HTMLResponse:  # also the target of List-Unsubscribe-Post one-click
-        email = verify_token(s, token)
-        if not email:
+        found = read_token(s, token)
+        if not found:
             raise HTTPException(400, "invalid opt-out link")
-        suppress(db, "opted out", email=email)
+        email, ws = found
+        suppress(db, "opted out", email=email, workspace=ws)
         return _page(f"Done. {email} will not receive any more email from us.")
 
     return app
