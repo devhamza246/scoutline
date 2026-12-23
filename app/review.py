@@ -98,18 +98,19 @@ def retry(db: DB, draft_id: int) -> dict:
     return {"id": draft_id, "status": "pending"}
 
 
-def stats(db: DB) -> dict:
-    leads = {r["status"]: r["n"] for r in db.all("SELECT status, COUNT(*) AS n FROM leads GROUP BY status")}
-    drafts = {r["status"]: r["n"] for r in db.all("SELECT status, COUNT(*) AS n FROM drafts GROUP BY status")}
+def stats(db: DB, workspace: str = "") -> dict:
+    ws, own_drafts = (workspace,), "FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE l.workspace = %s"
+    leads = {r["status"]: r["n"] for r in db.all("SELECT status, COUNT(*) AS n FROM leads WHERE workspace = %s GROUP BY status", ws)}
+    drafts = {r["status"]: r["n"] for r in db.all(f"SELECT d.status, COUNT(*) AS n {own_drafts} GROUP BY d.status", ws)}
     t = db.one("SELECT COUNT(*) AS n, COALESCE(AVG(total_ms), 0) AS avg_ms, COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY total_ms), 0) AS p50_ms, "
                "COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY total_ms), 0) AS p95_ms, COALESCE(AVG(cost_usd), 0) AS avg_cost, "
                "COALESCE(MAX(cost_usd), 0) AS max_cost, COALESCE(SUM(cost_usd), 0) AS total_cost, COALESCE(SUM(input_tokens), 0) AS tin, "
-               "COALESCE(SUM(output_tokens), 0) AS tout FROM leads WHERE total_ms IS NOT NULL AND status IN ('drafted', 'skipped')")
+               "COALESCE(SUM(output_tokens), 0) AS tout FROM leads WHERE workspace = %s AND total_ms IS NOT NULL AND status IN ('drafted', 'skipped')", ws)
     reviewed = db.one("SELECT COUNT(*) FILTER (WHERE approved_at IS NOT NULL AND NOT edited) AS approved_clean, "
                       "COUNT(*) FILTER (WHERE approved_at IS NOT NULL AND edited) AS approved_edited, "
-                      "COUNT(*) FILTER (WHERE status = 'rejected') AS rejected FROM drafts")
+                      f"COUNT(*) FILTER (WHERE d.status = 'rejected') AS rejected {own_drafts}", ws)
     n_reviewed = reviewed["approved_clean"] + reviewed["approved_edited"] + reviewed["rejected"]
-    flagged = db.one("SELECT COUNT(*) FILTER (WHERE (checks->>'passed')::boolean) AS clean, COUNT(*) FILTER (WHERE NOT (checks->>'passed')::boolean) AS blocked FROM drafts")
+    flagged = db.one("SELECT COUNT(*) FILTER (WHERE (checks->>'passed')::boolean) AS clean, COUNT(*) FILTER (WHERE NOT (checks->>'passed')::boolean) AS blocked " + own_drafts, ws)
     return {
         "leads": leads, "drafts": drafts,
         "per_lead": {"measured": t["n"], "avg_seconds": round(float(t["avg_ms"]) / 1000, 2), "p50_seconds": round(float(t["p50_ms"]) / 1000, 2),

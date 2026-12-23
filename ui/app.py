@@ -15,9 +15,11 @@ POLL_FOR_S = 60
 
 st.set_page_config(page_title="Scoutline", page_icon=os.path.join(os.path.dirname(__file__), "favicon.png"), layout="wide")
 
+WORKSPACE = visitor.workspace(st.query_params)
+
 
 def api(method: str, path: str, **kw):
-    headers = {**({"X-API-Token": TOKEN} if TOKEN else {}), **visitor.headers(visitor.address(), SECRET)}
+    headers = {**({"X-API-Token": TOKEN} if TOKEN else {}), **visitor.headers(visitor.address(), SECRET, WORKSPACE)}
     try:
         r = httpx.request(method, f"{API}{path}", headers=headers, timeout=60, **kw)
     except httpx.HTTPError as exc:
@@ -60,7 +62,8 @@ with st.expander("What is this? (short version)", expanded=False):
              "3. **Activity log / Results**: see every action and how the drafts scored.")
     if status["demo_mode"]:
         st.caption("This public demo is a sandbox: sample companies and a rule-based writer, so it is free and sends nothing. "
-                   "The real-model version needs an Anthropic key and is run from your own server (see the README).")
+                   "The real-model version needs an Anthropic key and is run from your own server (see the README). "
+                   "Your searches and drafts are private to this page address; keep it to come back to them (the demo is cleared every few hours).")
 
 with st.sidebar:
     tour_button()

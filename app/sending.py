@@ -23,61 +23,70 @@ UNDELIVERABLE_TLDS = (".example", ".test", ".invalid", ".localhost", ".local", "
 
 
 # --- opt-out tokens ----------------------------------------------------------------------------------------------
-def make_token(settings: Settings, email: str) -> str:
-    raw = base64.urlsafe_b64encode(email.lower().encode()).decode().rstrip("=")
+def make_token(settings: Settings, email: str, workspace: str = "") -> str:
+    text = email.lower() + (f"\n{workspace}" if workspace else "")
+    raw = base64.urlsafe_b64encode(text.encode()).decode().rstrip("=")
     sig = hmac.new(settings.secret.encode(), raw.encode(), hashlib.sha256).hexdigest()[:32]
     return f"{raw}.{sig}"
 
 
-def verify_token(settings: Settings, token: str) -> str | None:
+def read_token(settings: Settings, token: str) -> tuple[str, str] | None:
+    """(email, workspace) if the signature is right."""
     try:
         raw, sig = token.split(".", 1)
         expected = hmac.new(settings.secret.encode(), raw.encode(), hashlib.sha256).hexdigest()[:32]
         if not hmac.compare_digest(sig.encode(), expected.encode()):
             return None
-        return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode()
+        email, _, workspace = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode().partition("\n")
+        return email, workspace
     except (ValueError, UnicodeDecodeError):
         return None
 
 
-def unsubscribe_url(settings: Settings, email: str) -> str:
-    return f"{settings.public_url}/u/{make_token(settings, email)}"
+def verify_token(settings: Settings, token: str) -> str | None:
+    found = read_token(settings, token)
+    return found[0] if found else None
 
 
-def is_suppressed(db: DB | Tx, email: str) -> str | None:
+def unsubscribe_url(settings: Settings, email: str, workspace: str = "") -> str:
+    return f"{settings.public_url}/u/{make_token(settings, email, workspace)}"
+
+
+def is_suppressed(db: DB | Tx, email: str, workspace: str = "") -> str | None:
     """The reason if this address, its domain or a parent of its domain is on the suppression list."""
     domain = email.rsplit("@", 1)[-1].lower()
     parts = domain.split(".")
     domains = [".".join(parts[i:]) for i in range(max(len(parts) - 1, 1))]
-    row = db.one("SELECT reason FROM suppressions WHERE lower(email) = lower(%s) OR lower(domain) = ANY(%s) LIMIT 1", (email, domains))
+    row = db.one("SELECT reason FROM suppressions WHERE workspace = %s AND (lower(email) = lower(%s) OR lower(domain) = ANY(%s)) LIMIT 1",
+                 (workspace, email, domains))
     return row["reason"] if row else None
 
 
-def suppress(db: DB, reason: str, email: str | None = None, domain: str | None = None) -> bool:
+def suppress(db: DB, reason: str, email: str | None = None, domain: str | None = None, workspace: str = "") -> bool:
     """Add an address or a whole domain, and cancel its drafts that are still waiting."""
     with db.tx() as t:
-        row = t.insert("INSERT INTO suppressions (email, domain, reason) VALUES (lower(%s), lower(%s), %s) ON CONFLICT DO NOTHING RETURNING id",
-                       (email, domain, reason))
+        row = t.insert("INSERT INTO suppressions (email, domain, reason, workspace) VALUES (lower(%s), lower(%s), %s, %s) ON CONFLICT DO NOTHING RETURNING id",
+                       (email, domain, reason, workspace))
         t.run("UPDATE drafts SET status = 'suppressed', error = %s WHERE status IN ('pending', 'approved') AND lead_id IN "
-              "(SELECT id FROM leads WHERE lower(email) = lower(%s) OR email_domain = lower(%s) OR email_domain LIKE '%%.' || lower(%s))",
-              (reason, email, domain, domain))
+              "(SELECT id FROM leads WHERE workspace = %s AND (lower(email) = lower(%s) OR email_domain = lower(%s) OR email_domain LIKE '%%.' || lower(%s)))",
+              (reason, workspace, email, domain, domain))
         if row:
-            t.event("suppressed", email=email, domain=domain, reason=reason)
+            t.event("suppressed", workspace=workspace, email=email, domain=domain, reason=reason)
     return row is not None
 
 
 # --- composing ---------------------------------------------------------------------------------------------------
-def footer(settings: Settings, email: str) -> str:
+def footer(settings: Settings, email: str, workspace: str = "") -> str:
     return ("\n\n--\nYou are receiving this one-off business email because your work address appears in professional contact data. "
-            f"To never hear from us again, opt out here: {unsubscribe_url(settings, email)}\n"
+            f"To never hear from us again, opt out here: {unsubscribe_url(settings, email, workspace)}\n"
             f"{settings.from_name or 'Scoutline'}, {settings.postal_address or '(postal address not configured)'}")
 
 
 def compose(settings: Settings, lead: dict, draft: dict) -> Message:
-    url = unsubscribe_url(settings, lead["email"])
+    url = unsubscribe_url(settings, lead["email"], lead.get("workspace", ""))
     return Message(
         to_email=lead["email"], to_name=f"{lead['first_name']} {lead['last_name']}".strip(), subject=draft["subject"],
-        text=draft["body"].rstrip() + footer(settings, lead["email"]),
+        text=draft["body"].rstrip() + footer(settings, lead["email"], lead.get("workspace", "")),
         from_email=settings.from_email or "noreply@scoutline.example", from_name=settings.from_name or "Scoutline",
         headers={"List-Unsubscribe": f"<{url}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"})
 
@@ -96,11 +105,12 @@ def send_allowed(db: DB | Tx, settings: Settings, lead: dict, draft: dict, real:
         return False, problem, False
     if lead["email_domain"].lower().endswith(UNDELIVERABLE_TLDS) and real:
         return False, "the address is on a reserved/test domain and cannot be delivered", False
-    sup = is_suppressed(db, lead["email"])
+    sup = is_suppressed(db, lead["email"], lead["workspace"])
     if sup:
         return False, f"suppressed ({sup})", False
-    sent_today = db.one("SELECT COUNT(*) AS n FROM events WHERE kind = %s AND at >= %s", ("sent" if real else "dry_run_sent", _today_start()))["n"]
-    in_flight = db.one("SELECT COUNT(*) AS n FROM drafts WHERE status = 'sending'")["n"]
+    sent_today = db.one("SELECT COUNT(*) AS n FROM events WHERE workspace = %s AND kind = %s AND at >= %s",
+                        (lead["workspace"], "sent" if real else "dry_run_sent", _today_start()))["n"]
+    in_flight = db.one("SELECT COUNT(*) AS n FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE d.status = 'sending' AND l.workspace = %s", (lead["workspace"],))["n"]
     if sent_today + in_flight >= settings.daily_send_cap:
         return False, f"daily send cap of {settings.daily_send_cap} reached", True
     if real and settings.min_send_interval_s:
@@ -170,15 +180,18 @@ def send_draft(db: DB, settings: Settings, draft_id: int, mailer: Mailer) -> tup
 
 
 def drain(db: DB, settings: Settings, mailer: Mailer, limit: int = 50) -> dict:
-    """Send approved drafts, oldest first, until a rate limit says wait."""
+    """Send approved drafts, oldest first. When a rate limit says wait, the rest of that workspace waits too."""
     out = {"sent": 0, "blocked": 0, "failed": 0, "waiting": 0}
-    for r in db.all("SELECT id FROM drafts WHERE status = 'approved' ORDER BY approved_at, id LIMIT %s", (limit,)):
+    waiting: set[str] = set()
+    for r in db.all("SELECT d.id, l.workspace FROM drafts d JOIN leads l ON l.id = d.lead_id WHERE d.status = 'approved' ORDER BY d.approved_at, d.id LIMIT %s", (limit,)):
+        if r["workspace"] in waiting:
+            continue
         status, _detail = send_draft(db, settings, r["id"], mailer)
         if status in ("sent", "dry_run"):
             out["sent"] += 1
         elif status == "approved":
             out["waiting"] += 1
-            break
+            waiting.add(r["workspace"])
         elif status == "suppressed":
             out["blocked"] += 1
         elif status == "failed":

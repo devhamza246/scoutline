@@ -52,7 +52,6 @@ CREATE TABLE IF NOT EXISTS leads (
     output_tokens  INTEGER NOT NULL DEFAULT 0,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS leads_email_uq ON leads (lower(email));
 CREATE INDEX IF NOT EXISTS leads_icp ON leads (icp_id);
 CREATE TABLE IF NOT EXISTS briefs (
     id         SERIAL PRIMARY KEY,
@@ -100,9 +99,20 @@ CREATE TABLE IF NOT EXISTS suppressions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (email IS NOT NULL OR domain IS NOT NULL)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS suppressions_email_uq ON suppressions (lower(email)) WHERE email IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS suppressions_domain_uq ON suppressions (lower(domain)) WHERE domain IS NOT NULL;
+-- Each sandbox visitor works in a workspace of their own; outside the sandbox there is only ''. Briefs and drafts belong to their lead.
+ALTER TABLE icps ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
+ALTER TABLE suppressions ADD COLUMN IF NOT EXISTS workspace TEXT NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX IF NOT EXISTS leads_workspace_email_uq ON leads (workspace, lower(email));
+CREATE UNIQUE INDEX IF NOT EXISTS suppressions_workspace_email_uq ON suppressions (workspace, lower(email)) WHERE email IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS suppressions_workspace_domain_uq ON suppressions (workspace, lower(domain)) WHERE domain IS NOT NULL;
+CREATE INDEX IF NOT EXISTS events_workspace ON events (workspace, id DESC);
+DROP INDEX IF EXISTS leads_email_uq;
+DROP INDEX IF EXISTS suppressions_email_uq;
+DROP INDEX IF EXISTS suppressions_domain_uq;
 """
+INIT_LOCK = 7265002  # advisory lock: the API and the worker may start together
 
 
 # One small pool per database and process: Celery forks its workers, and a connection must never be shared across a fork.
@@ -145,8 +155,10 @@ class Tx:
 
     insert = one  # INSERT ... RETURNING; None if ON CONFLICT DO NOTHING suppressed it
 
-    def event(self, kind: str, lead_id: int | None = None, draft_id: int | None = None, **detail: Any) -> None:
-        self.run("INSERT INTO events (lead_id, draft_id, kind, detail) VALUES (%s, %s, %s, %s)", (lead_id, draft_id, kind, j(detail)))
+    def event(self, kind: str, lead_id: int | None = None, draft_id: int | None = None, workspace: str | None = None, **detail: Any) -> None:
+        """Belongs to the lead's workspace unless one is given."""
+        self.run("INSERT INTO events (lead_id, draft_id, kind, detail, workspace) VALUES (%s, %s, %s, %s, "
+                 "COALESCE(%s, (SELECT workspace FROM leads WHERE id = %s), ''))", (lead_id, draft_id, kind, j(detail), workspace, lead_id))
 
 
 class DB:
@@ -163,6 +175,7 @@ class DB:
 
     def init(self) -> None:
         with self.tx() as t:
+            t.run("SELECT pg_advisory_xact_lock(%s)", (INIT_LOCK,))
             t.c.execute(SCHEMA)
 
     def all(self, sql: str, params: tuple | list | None = None) -> list[dict]:
@@ -181,9 +194,9 @@ class DB:
         with self.tx() as t:
             return t.insert(sql, params)
 
-    def event(self, kind: str, lead_id: int | None = None, draft_id: int | None = None, **detail: Any) -> None:
+    def event(self, kind: str, lead_id: int | None = None, draft_id: int | None = None, workspace: str | None = None, **detail: Any) -> None:
         with self.tx() as t:
-            t.event(kind, lead_id, draft_id, **detail)
+            t.event(kind, lead_id, draft_id, workspace, **detail)
 
 
 def j(value: Any) -> Jsonb:

@@ -148,10 +148,10 @@ python -m eval.blind_review export --n 30   # then fill in the verdicts and run 
 
 ## Known limits
 
-- Single workspace, no auth model beyond one API token (multi-user is out of scope for v1).
+- One workspace in real mode, no auth model beyond one API token (multi-user is out of scope for v1).
 - News search uses Google News RSS (titles and dates only), so facts from news are headline-level; the company's own pages carry the detail.
 - The checker is rules plus the fact-verification guarantee; it cannot judge whether a true fact is a good hook. That is what the human reviewer is for.
-- In the public sandbox all visitors share one database, so they see each other's searches; sample leads are reused for new searches.
+- In the public sandbox each visitor gets a private workspace, identified by the `?w=` id in the page address: anyone with the full address can open it. Everything is wiped every six hours.
 - No reply handling or follow-ups, no LinkedIn automation, no HubSpot/Salesforce sync (v2).
 
 MIT licensed.

@@ -101,7 +101,7 @@ def test_optout_page_and_one_click_post(demo, db, settings):
     demo.post("/api/icps", json=ICP)
     d = demo.get("/api/drafts").json()[0]
     email = d["lead"]["email"]
-    token = make_token(settings, email)
+    token = make_token(settings, email, db.one("SELECT workspace FROM leads WHERE id = %s", (d["lead_id"],))["workspace"])
     page = demo.get(f"/u/{token}")
     assert page.status_code == 200 and email in page.text and "Confirm opt-out" in page.text
     assert db.all("SELECT * FROM suppressions") == []  # a GET (link scanner) must not unsubscribe anyone

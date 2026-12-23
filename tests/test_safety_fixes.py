@@ -335,6 +335,7 @@ def test_opting_out_is_not_counted_as_an_approval(db, settings):
     d = seed(db, settings)[0]
     email = db.one("SELECT email FROM leads WHERE id = %s", (d["lead_id"],))["email"]
     TestClient(create_app(settings)).post(f"/u/{make_token(settings, email)}")
+    assert db.one("SELECT status FROM drafts WHERE id = %s", (d["id"],))["status"] == "suppressed"
     assert review.stats(db)["review"]["reviewed"] == 0
 
 
