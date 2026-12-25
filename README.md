@@ -104,24 +104,17 @@ up to 8 tool turns on Sonnet (the dominant cost, mostly page text as input token
 Haiku calls that verify the facts and the claims. At the published Sonnet 5.5 price of $2 / $10 per million tokens, about 25k input and 1.5k output tokens
 would cost roughly $0.065, which is why the default ceiling is $0.10. That is an estimate, not a measurement.
 
-## Run it
+## Run it on your computer
 
 ```bash
-cp .env.example .env        # set SCOUTLINE_DB_PASSWORD and SCOUTLINE_SECRET (openssl rand -hex 32)
+cp .env.example .env        # set SCOUTLINE_DB_PASSWORD (openssl rand -hex 24) and SCOUTLINE_SECRET (openssl rand -hex 32)
+docker network create ingress_default    # once: the compose file expects this network
 docker compose --env-file .env up -d --build
 # UI http://localhost:8815   API http://localhost:8814/docs
 ```
 
-On the server, `scripts/deploy-server.sh [FULL_SHA]` pulls the image CI built and scanned for that commit
-(`ghcr.io/devhamza246/scoutline-app:<sha>`) instead of rebuilding; it falls back to building that commit locally, and
-`SCOUTLINE_IMAGE_MODE=build` forces that. The image and the compose file both come from the given commit, so an older SHA is a rollback.
-Python packages are locked in `constraints.txt`; the command to refresh it is at the top of that file.
-
-It starts in **sandbox mode** by default. For real use set `SCOUTLINE_DEMO_MODE=0` and add `ANTHROPIC_API_KEY`, `APOLLO_API_KEY`,
-and for sending `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME`, `SCOUTLINE_POSTAL_ADDRESS`,
-`SCOUTLINE_API_TOKEN` and `SCOUTLINE_SENDING_ENABLED=1`. The API refuses to start in
-real mode without a token, and then needs it for reads too. Put the UI behind authentication: it holds the token, so anyone who can
-open it can see the lead data and approve drafts. Use `SCOUTLINE_SENDGRID_SANDBOX=1` to validate SendGrid setup without delivering.
+It starts in **sandbox mode** by default. Python packages are locked in `constraints.txt`; the command to refresh it is at the top of that file.
+For a server, and for real mode, see [Deploy on a new server](#deploy-on-a-new-server).
 
 ### Holding real people's data
 
@@ -142,6 +135,135 @@ A template is in [`examples/leads-template.csv`](examples/leads-template.csv).
 - The company website defaults to the work-email domain, so a bare list of work emails plus company names is enough.
 - Capped at `SCOUTLINE_MAX_CSV_LEADS` (default 50) leads per import, because every researched lead spends model credits.
 - Disabled in the public sandbox on purpose: a shared demo should never hold real people's data. Only import contacts you have a lawful basis to approach.
+
+## Deploy on a new server
+
+This is how the live sandbox runs. The server itself (Docker, networks, nginx, Cloudflare tunnel) is set up once with the
+[homelab guide](https://github.com/devhamza246/homelab#set-up-a-new-server) (private repository). This section covers only Scoutline.
+
+✅ = run on an empty Docker machine on 2026-12-25 with made-up secrets. ⚠️ = not tested on a clean machine.
+
+### 1. Before you start ⚠️
+
+- Finish homelab steps 1 to 8. Scoutline is part of step 9. It needs no other app, only the Docker network `ingress_default`, which step 8 creates.
+- Tools: Docker with Compose, git, curl and openssl.
+- Sandbox mode needs **no accounts or API keys**. Real mode does, see [Real mode](#real-mode).
+- The image is public on GHCR, so `docker login` is not needed for this app.
+
+### 2. Get the code ✅
+
+```bash
+git clone https://github.com/devhamza246/scoutline.git /mnt/Data/Github/scoutline
+cd /mnt/Data/Github/scoutline
+```
+
+Run everything below from this folder.
+
+### 3. Settings ✅
+
+This writes a complete `.env` for the public sandbox, with new random secrets. Moving from an old server? The sandbox holds nothing worth copying, so new secrets are fine.
+
+```bash
+(umask 077; cat > .env <<S
+SCOUTLINE_DB_PASSWORD=$(openssl rand -hex 24)
+SCOUTLINE_SECRET=$(openssl rand -hex 32)
+SCOUTLINE_PUBLIC_URL=https://scoutline.hamzacodes.dev
+SCOUTLINE_DEMO_MODE=1
+SCOUTLINE_DAILY_SEND_CAP=500
+S
+)
+```
+
+500 is the live sandbox's cap; its emails are never delivered. Never commit `.env`. Every setting that `docker-compose.yml` reads:
+
+| Setting | Default | What it is, where to get it |
+|---|---|---|
+| `SCOUTLINE_DB_PASSWORD` | **required** | Password of Scoutline's own database. Letters and digits only, because it goes into a URL: `openssl rand -hex 24`. Used when the database is first created; changing it here later does not change the database |
+| `SCOUTLINE_SECRET` | **required** | Signs opt-out links and what the UI tells the API about a visitor: `openssl rand -hex 32`. Changing it breaks opt-out links already sent |
+| `SCOUTLINE_PUBLIC_URL` | `http://localhost:8814` | Public address, used in opt-out links |
+| `SCOUTLINE_DEMO_MODE` | `1` | `1` = sandbox. `0` = real mode |
+| `SCOUTLINE_KEEP_DATA` | `0` | `1` = never wipe the database, even in sandbox mode |
+| `SCOUTLINE_RETENTION_DAYS` | `0` | Delete leads after this many days. `0` keeps them |
+| `SCOUTLINE_API_TOKEN` | empty | Required in real mode, or the API does not start: `openssl rand -hex 32` |
+| `ANTHROPIC_API_KEY` | empty | Real mode: Claude Console, API keys. Costs money per lead |
+| `APOLLO_API_KEY` | empty | Real mode: Apollo's API settings. Without it, use the CSV import |
+| `SENDGRID_API_KEY` | empty | Real sending: SendGrid, Settings, API Keys |
+| `SCOUTLINE_SENDING_ENABLED` | `0` | `1` = allow real sending |
+| `SCOUTLINE_SENDGRID_SANDBOX` | `0` | `1` = SendGrid checks each email but does not deliver it |
+| `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME` | empty | Sender. The address must be verified in SendGrid |
+| `SCOUTLINE_POSTAL_ADDRESS` | empty | Your postal address, added to every email (required by CAN-SPAM) |
+| `SCOUTLINE_DAILY_SEND_CAP` | `25` | Emails per day (in the sandbox: per visitor) |
+| `SCOUTLINE_MIN_SEND_INTERVAL_S` | `30` | Seconds between real emails |
+| `SCOUTLINE_PER_DOMAIN_COOLDOWN_DAYS` | `30` | Days before the same company can be emailed again |
+| `SCOUTLINE_MAX_LEADS_PER_ICP` | `10` | Leads per search |
+| `SCOUTLINE_MAX_CSV_LEADS` | `50` | Leads per CSV import |
+| `SCOUTLINE_MAX_COST_PER_LEAD_USD` | `0.10` | A lead that costs more is stopped |
+| `SCOUTLINE_RESEARCH_MODEL`, `SCOUTLINE_DRAFT_MODEL` | `claude-sonnet-5-5` | Claude models for research and writing |
+| `SCOUTLINE_FAST_MODEL` | `claude-haiku-5-5` | Claude model for the verifier |
+| `SCOUTLINE_FETCH_TIMEOUT_S` | `8.0` | Seconds to wait for a web page |
+| `SCOUTLINE_USER_AGENT` | `ScoutlineBot/0.1 (+repository link)` | How the page fetcher names itself |
+| `SCOUTLINE_API_PORT`, `SCOUTLINE_UI_PORT` | `8814`, `8815` | Ports on the server itself (`127.0.0.1` only) |
+| `SCOUTLINE_IMAGE_TAG` | `local` | Set by the deploy script. Do not put it in `.env` |
+
+Compose sets `DATABASE_URL`, `REDIS_URL` and `SCOUTLINE_API_URL` itself. `SCOUTLINE_LLM_MODE`, `SCOUTLINE_CASSETTE` and `SCOUTLINE_EAGER` are for tests and are not passed to the containers.
+
+### 4. Database and data ✅
+
+Nothing to do. The first start creates the volume `scoutline_pgdata`, and the API creates and updates the tables each time it starts.
+There is no seed step: the sample companies are in the code, and a visitor's search copies them into that visitor's workspace.
+The sandbox wipes all of it every six hours. Redis keeps nothing on disk.
+
+A copy that held real leads is different: its volume contains the opt-out list and must be moved, together with its old `.env`
+(homelab guide, "Bring data from the old server"). ⚠️
+
+### 5. First deploy ✅
+
+```bash
+scripts/deploy-server.sh
+```
+
+It updates the checkout to the newest `main`, pulls the image that CI built for that commit, starts five containers and waits until all are
+healthy. The last line is `Deployed scoutline` with the commit. If the image cannot be pulled, it builds the same commit on the server instead ⚠️.
+
+### 6. Check
+
+```bash
+docker compose ps                            # five containers, all "healthy" ✅
+curl -sS http://127.0.0.1:8814/healthz       # {"status":"ok"} ✅
+curl -sS http://127.0.0.1:8814/api/status    # "demo_mode":true and "mailer":"dry-run" ✅
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8815/                  # 200 ✅
+curl -sS https://scoutline.hamzacodes.dev/healthz                                 # {"status":"ok"} ⚠️ needs homelab step 8
+```
+
+Then open https://scoutline.hamzacodes.dev, press **Find and research leads** and look for drafts under **Approval queue** after a few seconds. This proves
+that the worker runs. (The same search was tested through the API ✅, not by clicking on a clean machine ⚠️.) `502` from the public address means nginx cannot reach the containers, `530` that the tunnel is down.
+Logs: `docker logs scoutline-api` (or `scoutline-worker`, `scoutline-ui`).
+
+### 7. Later deploys and rollback
+
+Deploying is manual. Merge to `main`, wait until CI is green (it publishes the image), then on the server:
+
+```bash
+scripts/deploy-server.sh                     # newest main ✅
+scripts/deploy-server.sh <FULL_COMMIT_SHA>   # rollback: the image and compose file of that commit ✅
+```
+
+- After changing `.env`, run the script again. It restarts only what changed. ✅
+- Images exist for commits on `main` from `8970de0` (2026-12-20) on. `SCOUTLINE_IMAGE_MODE=build` in front of the command builds on the server instead of pulling. ⚠️
+- **A rollback does not undo database changes.** Going back to before `e403edf` also needs the old unique indexes, see "Rollback" in the
+  [workspaces design](docs/superpowers/specs/2026-12-23-demo-workspaces-design.md). ⚠️
+- The next run without a commit goes to the newest `main` again, so revert the bad change there first.
+- `docker compose down` stops the app and keeps the database. Adding `-v` deletes it.
+
+### Real mode
+
+⚠️ The live services (Claude, Apollo, SendGrid) have never been used with this code. Do not switch the public sandbox over: use a separate copy.
+
+1. Set `SCOUTLINE_DEMO_MODE=0`, `SCOUTLINE_API_TOKEN`, `SCOUTLINE_KEEP_DATA=1` and `ANTHROPIC_API_KEY`. Add `APOLLO_API_KEY`, or import leads from a CSV.
+2. Put a login in front of the UI. It holds the token, so anyone who can open it can see the lead data and approve drafts.
+3. To send, also set `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME`, `SCOUTLINE_POSTAL_ADDRESS`, a public https
+   `SCOUTLINE_PUBLIC_URL` and `SCOUTLINE_SENDING_ENABLED=1`. Start with `SCOUTLINE_SENDGRID_SANDBOX=1`.
+4. `/api/status` lists what still blocks real sending under `sending_blockers`.
 
 ## Tests and evaluation
 
