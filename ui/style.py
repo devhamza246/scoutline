@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 
 import streamlit as st
 
+import page_head
+
 FONTS = ("https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400..700&"
          "family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap")
 
@@ -44,6 +46,7 @@ a,.stApp a{color:var(--verdigris-d);text-underline-offset:3px;text-decoration-th
 .brand svg{width:30px;height:30px;flex:none;}
 .mast .headline{font-size:clamp(1.6rem,2.7vw,2.25rem);line-height:1.1;font-weight:650;letter-spacing:-.025em;max-width:26ch;color:var(--ink);}
 .mast .headline span{display:block;color:var(--muted);margin-top:.3rem;}
+.mast .byline{margin:1rem 0 0;color:var(--muted);font-size:.95rem;}
 .specimen{--tilt:1.2deg;margin:0;background:var(--sheet);border:1px solid var(--rule);padding:1.1rem 1.3rem 1rem;transform:rotate(var(--tilt));box-shadow:4px 4px 0 var(--rule-soft);}
 .specimen p{font-family:var(--doc);font-size:1.02rem;line-height:1.55;margin:0 0 .7rem;}
 .specimen mark,.fact mark{background:linear-gradient(transparent 12%,var(--mark) 12%,var(--mark) 92%,transparent 92%) no-repeat left center/100% 100%;color:inherit;padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
@@ -152,6 +155,7 @@ hr{border-color:var(--rule);}
 .brand svg path:last-child{transform-box:fill-box;transform-origin:50% 50%;animation:needle var(--t-slow) var(--ease) .15s backwards;}
 .mast .brand{animation:rise var(--t-base) var(--ease) backwards;}
 .mast .headline{animation:rise var(--t-slow) var(--ease) .08s backwards;}
+.mast .byline{animation:rise var(--t-slow) var(--ease) .14s backwards;}
 .specimen{animation:drop var(--t-slow) var(--ease) .2s backwards;}
 .specimen mark{animation:sweep .8s var(--ease) .9s backwards;}
 .specimen sup{display:inline-block;animation:stamp .4s var(--ease) 1.5s backwards;}
@@ -218,7 +222,8 @@ def inject() -> None:
 def masthead(tagline: tuple[str, str]) -> None:
     st.markdown(
         f'<header class="mast"><div><div class="brand">{MARK_SVG}<span>Scoutline</span></div>'
-        f'<div class="headline" role="heading" aria-level="1">{html.escape(tagline[0])}<span>{html.escape(tagline[1])}</span></div></div>'
+        f'<div class="headline" role="heading" aria-level="1">{html.escape(tagline[0])}<span>{html.escape(tagline[1])}</span></div>'
+        f'<p class="byline">I\'m Hamza Hameed, and I built this. My other work is at <a href="{page_head.PORTFOLIO}" target="_blank" rel="noopener">hamzacodes.dev</a></p></div>'
         '<figure class="specimen"><p>I saw that CargoLeaf launched a supplier emissions portal in October 2026<sup>f1</sup>, '
         'so I wanted to ask about <mark>how your carriers share that data today</mark>.</p>'
         '<figcaption>Every claim links to the page it came from. A claim with no source is <b>blocked</b>.</figcaption></figure></header>',

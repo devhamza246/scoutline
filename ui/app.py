@@ -6,6 +6,7 @@ import httpx
 import pandas as pd
 import streamlit as st
 
+import page_head
 import visitor
 
 API = os.environ.get("SCOUTLINE_API_URL", "http://localhost:8000").rstrip("/")
@@ -13,7 +14,7 @@ TOKEN = os.environ.get("SCOUTLINE_API_TOKEN", "")
 SECRET = os.environ.get("SCOUTLINE_SECRET", "")
 POLL_FOR_S = 60
 
-st.set_page_config(page_title="Scoutline", page_icon=os.path.join(os.path.dirname(__file__), "favicon.png"), layout="wide")
+st.set_page_config(page_title=page_head.TITLE, page_icon=os.path.join(os.path.dirname(__file__), "favicon.png"), layout="wide")
 
 WORKSPACE = visitor.workspace(st.query_params)
 
