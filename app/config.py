@@ -43,8 +43,8 @@ class Settings:
     public_url: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_PUBLIC_URL", "http://localhost:8000").rstrip("/"))
     # models
     anthropic_key: str = field(default_factory=lambda: os.environ.get("ANTHROPIC_API_KEY", ""))
-    research_model: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_RESEARCH_MODEL", "claude-sonnet-5-5"))
-    draft_model: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_DRAFT_MODEL", "claude-sonnet-5-5"))
+    research_model: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_RESEARCH_MODEL", "claude-sonnet-5-6"))
+    draft_model: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_DRAFT_MODEL", "claude-sonnet-5-6"))
     fast_model: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_FAST_MODEL", "claude-haiku-5-5"))
     llm_mode: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_LLM_MODE", "auto"))  # auto|live|replay
     cassette: str = field(default_factory=lambda: os.environ.get("SCOUTLINE_CASSETTE", ""))

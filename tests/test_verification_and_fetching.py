@@ -225,4 +225,4 @@ def test_judge_uses_the_stronger_model(db, settings, monkeypatch):
     used = []
     monkeypatch.setattr(llmmod.AnthropicLLM, "chat", lambda self, role, *a, **k: (used.append(self.model_for(role)), llmmod.Response(
         [{"type": "text", "text": '{"tone": 5}'}], "m"))[1])
-    assert judge(db, settings, 1)[0]["tone"] == 5 and used == ["claude-sonnet-5-5"]
+    assert judge(db, settings, 1)[0]["tone"] == 5 and used == ["claude-sonnet-5-6"]

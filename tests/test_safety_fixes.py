@@ -309,6 +309,24 @@ def test_permanent_model_errors_are_not_retried_and_no_sampling_parameter_is_sen
     assert len(seen) == 1 and "temperature" not in seen[0]
 
 
+def test_research_and_drafts_run_on_sonnet_5_6_without_settings_it_rejects(monkeypatch):
+    for role in ("RESEARCH", "DRAFT", "FAST"):
+        monkeypatch.delenv(f"SCOUTLINE_{role}_MODEL", raising=False)
+    llm, seen = anthropic([OK])
+    for role in ("research", "draft", "fast"):
+        llm.chat(role, "s", [])
+    assert [p["model"] for p in seen] == ["claude-sonnet-5-6", "claude-sonnet-5-6", "claude-haiku-5-5"]
+    assert not any("thinking" in p or "tool_choice" in p for p in seen)  # 5.6 rejects turning thinking off and forced tools
+
+
+def test_compose_and_code_agree_on_the_default_models(monkeypatch):
+    env = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))["x-app-env"]
+    for role in ("research", "draft", "fast"):
+        name = f"SCOUTLINE_{role.upper()}_MODEL"
+        monkeypatch.delenv(name, raising=False)
+        assert env[name] == f"${{{name}:-{getattr(Settings(), role + '_model')}}}"
+
+
 @pytest.mark.parametrize("reason", ["max_tokens", "refusal"])
 def test_cut_off_or_refused_replies_are_errors(reason):
     llm, _ = anthropic([httpx.Response(200, json={"content": [], "usage": {}, "stop_reason": reason})])
