@@ -101,7 +101,7 @@ Sources: f1, f2 → `https://harborline.example/news` (verbatim quotes verified 
 
 Per-lead cost is stored (`leads.cost_usd`, tokens in and out) and summed in the Results tab. Expected shape: one research loop of
 up to 8 tool turns on Sonnet (the dominant cost, mostly page text as input tokens), one draft call on Sonnet, and two short
-Haiku calls that verify the facts and the claims. At the published Sonnet 5.5 price of $2 / $10 per million tokens, about 25k input and 1.5k output tokens
+Haiku calls that verify the facts and the claims. At the published Sonnet 5.6 price of $2 / $10 per million tokens, about 25k input and 1.5k output tokens
 would cost roughly $0.065, which is why the default ceiling is $0.10. That is an estimate, not a measurement.
 
 ## Run it on your computer
@@ -198,7 +198,7 @@ S
 | `SCOUTLINE_MAX_LEADS_PER_ICP` | `10` | Leads per search |
 | `SCOUTLINE_MAX_CSV_LEADS` | `50` | Leads per CSV import |
 | `SCOUTLINE_MAX_COST_PER_LEAD_USD` | `0.10` | A lead that costs more is stopped |
-| `SCOUTLINE_RESEARCH_MODEL`, `SCOUTLINE_DRAFT_MODEL` | `claude-sonnet-5-5` | Claude models for research and writing |
+| `SCOUTLINE_RESEARCH_MODEL`, `SCOUTLINE_DRAFT_MODEL` | `claude-sonnet-5-6` | Claude models for research and writing |
 | `SCOUTLINE_FAST_MODEL` | `claude-haiku-5-5` | Claude model for the verifier |
 | `SCOUTLINE_FETCH_TIMEOUT_S` | `8.0` | Seconds to wait for a web page |
 | `SCOUTLINE_USER_AGENT` | `ScoutlineBot/0.1 (+repository link)` | How the page fetcher names itself |
