@@ -11,6 +11,8 @@ approved emails are sent, through a rate-limited, opt-out-enforcing sender, and 
 the language model and a dry-run mailer**: nothing is fetched from the internet and no email is ever delivered. It shows the
 full workflow and the safety rules; it does not show real writing quality (see [What is measured](#what-is-measured-and-what-is-not)).
 
+**Setting up a server?** Follow the [quick steps](#quick-steps).
+
 ## How it works
 
 ```mermaid
@@ -138,61 +140,68 @@ A template is in [`examples/leads-template.csv`](examples/leads-template.csv).
 
 ## Deploy on a new server
 
-This is how the live sandbox runs. The server itself (Docker, networks, nginx, Cloudflare tunnel) is set up once with the
-[homelab guide](https://github.com/devhamza246/homelab#set-up-a-new-server) (private repository). This section covers only Scoutline.
+This installs the public sandbox, the same as the live site. It takes seven steps.
 
-✅ = run on an empty Docker machine on 2026-12-25 with made-up secrets. ⚠️ = not tested on a clean machine.
+✅ = run on an empty Docker machine on 2026-12-29 with made-up secrets. ⚠️ = not tested on a clean machine.
 
-### 1. Before you start ⚠️
+### Quick steps
 
-- Finish homelab steps 1 to 8. Scoutline is part of step 9. It needs no other app, only the Docker network `ingress_default`, which step 8 creates.
-- Tools: Docker with Compose, git, curl and openssl.
-- Sandbox mode needs **no accounts or API keys**. Real mode does, see [Real mode](#real-mode).
-- The image is public on GHCR, so `docker login` is not needed for this app.
+1. Set up the server first: do steps 1 to 8 of the [homelab guide](https://github.com/devhamza246/homelab#set-up-a-new-server) (private repository). ⚠️
+2. Download the code: ✅
+   ```bash
+   git clone https://github.com/devhamza246/scoutline.git /mnt/Data/Github/scoutline
+   ```
+3. Go into the folder. Run all later commands there: ✅
+   ```bash
+   cd /mnt/Data/Github/scoutline
+   ```
+4. Create the settings file. Paste the whole block: ✅
+   ```bash
+   (umask 077; cat > .env <<S
+   SCOUTLINE_DB_PASSWORD=$(openssl rand -hex 24)
+   SCOUTLINE_SECRET=$(openssl rand -hex 32)
+   SCOUTLINE_PUBLIC_URL=https://scoutline.hamzacodes.dev
+   SCOUTLINE_DEMO_MODE=1
+   SCOUTLINE_DAILY_SEND_CAP=500
+   S
+   )
+   ```
+   It makes the password and the secret for you. You do not need any accounts or API keys.
+5. Start the app: ✅
+   ```bash
+   scripts/deploy-server.sh
+   ```
+   Wait for the last line: `Deployed scoutline` and a commit number.
+6. Check it on the server: ✅
+   ```bash
+   docker compose ps
+   curl http://127.0.0.1:8814/healthz
+   ```
+   You should see five containers, all `healthy`, and then `{"status":"ok"}`.
+7. Check it from outside: open https://scoutline.hamzacodes.dev and press **Find and research leads**. Drafts appear under **Approval queue** after a few seconds. ⚠️
 
-### 2. Get the code ✅
+Done. Something wrong? See [Check and fix](#check-and-fix). The rest of this section is detail you can skip.
 
-```bash
-git clone https://github.com/devhamza246/scoutline.git /mnt/Data/Github/scoutline
-cd /mnt/Data/Github/scoutline
-```
+### Required settings
 
-Run everything below from this folder.
+Quick step 4 fills in both. Never commit `.env`.
 
-### 3. Settings ✅
-
-This writes a complete `.env` for the public sandbox, with new random secrets. Moving from an old server? The sandbox holds nothing worth copying, so new secrets are fine.
-
-```bash
-(umask 077; cat > .env <<S
-SCOUTLINE_DB_PASSWORD=$(openssl rand -hex 24)
-SCOUTLINE_SECRET=$(openssl rand -hex 32)
-SCOUTLINE_PUBLIC_URL=https://scoutline.hamzacodes.dev
-SCOUTLINE_DEMO_MODE=1
-SCOUTLINE_DAILY_SEND_CAP=500
-S
-)
-```
-
-500 is the live sandbox's cap; its emails are never delivered. Never commit `.env`. Every setting that `docker-compose.yml` reads:
-
-| Setting | Default | What it is, where to get it |
+| Setting | What it is | Where to get it |
 |---|---|---|
-| `SCOUTLINE_DB_PASSWORD` | **required** | Password of Scoutline's own database. Letters and digits only, because it goes into a URL: `openssl rand -hex 24`. Used when the database is first created; changing it here later does not change the database |
-| `SCOUTLINE_SECRET` | **required** | Signs opt-out links and what the UI tells the API about a visitor: `openssl rand -hex 32`. Changing it breaks opt-out links already sent |
+| `SCOUTLINE_DB_PASSWORD` | Password of Scoutline's own database. Letters and digits only. Changing it here later does not change the database | `openssl rand -hex 24` |
+| `SCOUTLINE_SECRET` | Signs opt-out links and visitor ids. Changing it breaks opt-out links already sent | `openssl rand -hex 32` |
+
+### Optional settings
+
+The app starts without these. Quick step 4 sets the first three to match the live site.
+
+| Setting | Default | What it is |
+|---|---|---|
 | `SCOUTLINE_PUBLIC_URL` | `http://localhost:8814` | Public address, used in opt-out links |
 | `SCOUTLINE_DEMO_MODE` | `1` | `1` = sandbox. `0` = real mode |
+| `SCOUTLINE_DAILY_SEND_CAP` | `25` | Emails per day (in the sandbox: per visitor, and never delivered) |
 | `SCOUTLINE_KEEP_DATA` | `0` | `1` = never wipe the database, even in sandbox mode |
 | `SCOUTLINE_RETENTION_DAYS` | `0` | Delete leads after this many days. `0` keeps them |
-| `SCOUTLINE_API_TOKEN` | empty | Required in real mode, or the API does not start: `openssl rand -hex 32` |
-| `ANTHROPIC_API_KEY` | empty | Real mode: Claude Console, API keys. Costs money per lead |
-| `APOLLO_API_KEY` | empty | Real mode: Apollo's API settings. Without it, use the CSV import |
-| `SENDGRID_API_KEY` | empty | Real sending: SendGrid, Settings, API Keys |
-| `SCOUTLINE_SENDING_ENABLED` | `0` | `1` = allow real sending |
-| `SCOUTLINE_SENDGRID_SANDBOX` | `0` | `1` = SendGrid checks each email but does not deliver it |
-| `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME` | empty | Sender. The address must be verified in SendGrid |
-| `SCOUTLINE_POSTAL_ADDRESS` | empty | Your postal address, added to every email (required by CAN-SPAM) |
-| `SCOUTLINE_DAILY_SEND_CAP` | `25` | Emails per day (in the sandbox: per visitor) |
 | `SCOUTLINE_MIN_SEND_INTERVAL_S` | `30` | Seconds between real emails |
 | `SCOUTLINE_PER_DOMAIN_COOLDOWN_DAYS` | `30` | Days before the same company can be emailed again |
 | `SCOUTLINE_MAX_LEADS_PER_ICP` | `10` | Leads per search |
@@ -203,43 +212,40 @@ S
 | `SCOUTLINE_FETCH_TIMEOUT_S` | `8.0` | Seconds to wait for a web page |
 | `SCOUTLINE_USER_AGENT` | `ScoutlineBot/0.1 (+repository link)` | How the page fetcher names itself |
 | `SCOUTLINE_API_PORT`, `SCOUTLINE_UI_PORT` | `8814`, `8815` | Ports on the server itself (`127.0.0.1` only) |
-| `SCOUTLINE_IMAGE_TAG` | `local` | Set by the deploy script. Do not put it in `.env` |
 
-Compose sets `DATABASE_URL`, `REDIS_URL` and `SCOUTLINE_API_URL` itself. `SCOUTLINE_LLM_MODE`, `SCOUTLINE_CASSETTE` and `SCOUTLINE_EAGER` are for tests and are not passed to the containers.
+Real mode needs more settings, see [Real mode](#real-mode). Do not put `SCOUTLINE_IMAGE_TAG` in `.env`: the deploy script sets it.
+Compose sets `DATABASE_URL`, `REDIS_URL` and `SCOUTLINE_API_URL`. `SCOUTLINE_LLM_MODE`, `SCOUTLINE_CASSETTE` and `SCOUTLINE_EAGER` are only for tests.
 
-### 4. Database and data ✅
+### Database and data ✅
 
-Nothing to do. The first start creates the volume `scoutline_pgdata`, and the API creates and updates the tables each time it starts.
+You do not need to do anything. The first start creates the volume `scoutline_pgdata`, and the API creates and updates the tables each time it starts.
 There is no seed step: the sample companies are in the code, and a visitor's search copies them into that visitor's workspace.
 The sandbox wipes all of it every six hours. Redis keeps nothing on disk.
 
 A copy that held real leads is different: its volume contains the opt-out list and must be moved, together with its old `.env`
 (homelab guide, "Bring data from the old server"). ⚠️
 
-### 5. First deploy ✅
+### Check and fix
+
+More checks, on the server: ✅
 
 ```bash
-scripts/deploy-server.sh
+curl -sS http://127.0.0.1:8814/api/status    # contains "demo_mode":true and "mailer":"dry-run"
+curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8815/    # 200
 ```
 
-It updates the checkout to the newest `main`, pulls the image that CI built for that commit, starts five containers and waits until all are
-healthy. The last line is `Deployed scoutline` with the commit. If the image cannot be pulled, it builds the same commit on the server instead ⚠️.
+| Problem | What to do |
+|---|---|
+| `network ingress_default ... could not be found` | Homelab step 8 is not done |
+| A container is not healthy | Read its log: `docker logs scoutline-api` (or `scoutline-worker`, `scoutline-ui`) |
+| The site shows `502` | Nginx cannot reach the containers. Check `docker compose ps` |
+| The site shows `530` | The Cloudflare tunnel is down. See homelab step 8 |
+| No drafts appear | The worker is not running. Read `docker logs scoutline-worker` |
 
-### 6. Check
+The deploy script updates the code to the newest `main` and pulls the image that CI built for it. The image is public, so no `docker login` is needed.
+If the pull fails, the script builds the image on the server instead. ⚠️
 
-```bash
-docker compose ps                            # five containers, all "healthy" ✅
-curl -sS http://127.0.0.1:8814/healthz       # {"status":"ok"} ✅
-curl -sS http://127.0.0.1:8814/api/status    # "demo_mode":true and "mailer":"dry-run" ✅
-curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8815/                  # 200 ✅
-curl -sS https://scoutline.hamzacodes.dev/healthz                                 # {"status":"ok"} ⚠️ needs homelab step 8
-```
-
-Then open https://scoutline.hamzacodes.dev, press **Find and research leads** and look for drafts under **Approval queue** after a few seconds. This proves
-that the worker runs. (The same search was tested through the API ✅, not by clicking on a clean machine ⚠️.) `502` from the public address means nginx cannot reach the containers, `530` that the tunnel is down.
-Logs: `docker logs scoutline-api` (or `scoutline-worker`, `scoutline-ui`).
-
-### 7. Later deploys and rollback
+### Later deploys and rollback
 
 Deploying is manual. Merge to `main`, wait until CI is green (it publishes the image), then on the server:
 
@@ -259,11 +265,23 @@ scripts/deploy-server.sh <FULL_COMMIT_SHA>   # rollback: the image and compose f
 
 ⚠️ The live services (Claude, Apollo, SendGrid) have never been used with this code. Do not switch the public sandbox over: use a separate copy.
 
-1. Set `SCOUTLINE_DEMO_MODE=0`, `SCOUTLINE_API_TOKEN`, `SCOUTLINE_KEEP_DATA=1` and `ANTHROPIC_API_KEY`. Add `APOLLO_API_KEY`, or import leads from a CSV.
-2. Put a login in front of the UI. It holds the token, so anyone who can open it can see the lead data and approve drafts.
-3. To send, also set `SENDGRID_API_KEY`, `SCOUTLINE_FROM_EMAIL`, `SCOUTLINE_FROM_NAME`, `SCOUTLINE_POSTAL_ADDRESS`, a public https
-   `SCOUTLINE_PUBLIC_URL` and `SCOUTLINE_SENDING_ENABLED=1`. Start with `SCOUTLINE_SENDGRID_SANDBOX=1`.
-4. `/api/status` lists what still blocks real sending under `sending_blockers`.
+1. Set `SCOUTLINE_DEMO_MODE=0` and `SCOUTLINE_KEEP_DATA=1`.
+2. Set the settings marked "to start" below.
+3. Put a login in front of the UI. It holds the API token, so anyone who can open it can see the lead data and approve drafts.
+4. To send emails, also set the ones marked "to send", and a public https `SCOUTLINE_PUBLIC_URL`. Start with `SCOUTLINE_SENDGRID_SANDBOX=1`.
+5. Look at `/api/status`. `sending_blockers` lists what is still missing.
+
+| Setting | Needed | What it is, where to get it |
+|---|---|---|
+| `SCOUTLINE_API_TOKEN` | to start | Protects the API: `openssl rand -hex 32` |
+| `ANTHROPIC_API_KEY` | to start | Claude Console, API keys. Costs money per lead |
+| `APOLLO_API_KEY` | optional | Finds leads: Apollo's API settings. Without it, import a CSV |
+| `SENDGRID_API_KEY` | to send | SendGrid, Settings, API Keys |
+| `SCOUTLINE_FROM_EMAIL` | to send | Sender address. It must be verified in SendGrid |
+| `SCOUTLINE_FROM_NAME` | to send | Sender name |
+| `SCOUTLINE_POSTAL_ADDRESS` | to send | Your postal address, added to every email (required by CAN-SPAM) |
+| `SCOUTLINE_SENDING_ENABLED` | to send | `1` = allow real sending |
+| `SCOUTLINE_SENDGRID_SANDBOX` | optional | `1` = SendGrid checks each email but does not deliver it |
 
 ## Tests and evaluation
 
