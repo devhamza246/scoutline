@@ -212,6 +212,7 @@ The app starts without these. Quick step 4 sets the first three to match the liv
 | `SCOUTLINE_FETCH_TIMEOUT_S` | `8.0` | Seconds to wait for a web page |
 | `SCOUTLINE_USER_AGENT` | `ScoutlineBot/0.1 (+repository link)` | How the page fetcher names itself |
 | `SCOUTLINE_API_PORT`, `SCOUTLINE_UI_PORT` | `8814`, `8815` | Ports on the server itself (`127.0.0.1` only) |
+| `POSTGRES_DATA_DIR` | Docker volume | Full path of the folder for the database files, for a faster disk. Stop the app and copy the files there first, otherwise it starts with an empty database |
 
 Real mode needs more settings, see [Real mode](#real-mode). Do not put `SCOUTLINE_IMAGE_TAG` in `.env`: the deploy script sets it.
 Compose sets `DATABASE_URL`, `REDIS_URL` and `SCOUTLINE_API_URL`. `SCOUTLINE_LLM_MODE`, `SCOUTLINE_CASSETTE` and `SCOUTLINE_EAGER` are only for tests.
